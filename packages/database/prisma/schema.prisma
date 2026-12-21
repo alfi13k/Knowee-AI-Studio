@@ -1,0 +1,44 @@
+generator client {
+  previewFeatures = ["partialIndexes"]
+  provider        = "prisma-client"
+  output          = "../src/generated"
+  moduleFormat    = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Catalog {
+  id String @id
+  snapshotId String
+  instanceId String
+  data Json
+  syncedAt DateTime @updatedAt
+}
+
+model StudioTopic {
+  id String @id @default(uuid()) @db.Uuid
+  categoryId String @db.Uuid
+  lastPath String
+  tagIds String[] @db.Uuid
+  title String
+  scope String
+  identity String @unique
+  revision Int @default(1)
+  archived Boolean @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  events AuditEvent[]
+  @@index([categoryId,archived,updatedAt])
+}
+
+model AuditEvent {
+  id String @id @default(uuid()) @db.Uuid
+  topicId String @db.Uuid
+  topic StudioTopic @relation(fields:[topicId],references:[id])
+  revision Int
+  data Json
+  createdAt DateTime @default(now())
+  @@unique([topicId,revision])
+}

@@ -1,0 +1,19 @@
+{
+  "name": "@kai/api",
+  "private": true,
+  "scripts": {
+    "dev": "tsc && node --env-file=../../.env dist/main.js",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc"
+  },
+  "dependencies": {
+    "@kai/contracts": "workspace:*",
+    "@kai/database": "workspace:*",
+    "@nestjs/common": "^11",
+    "@nestjs/core": "^11",
+    "@nestjs/platform-express": "^11",
+    "reflect-metadata": "^0.2",
+    "rxjs": "^7",
+    "zod": "^4"
+  }
+}
