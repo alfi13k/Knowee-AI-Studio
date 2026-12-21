@@ -1,0 +1,25 @@
+{
+  "name": "knowee-ai-studio",
+  "private": true,
+  "packageManager": "pnpm@11.25.0",
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "start": "node scripts/start.mjs",
+    "db:deploy": "pnpm --filter @kai/database exec prisma migrate deploy",
+    "generate": "pnpm --filter @kai/database generate",
+    "prepare:packages": "pnpm generate && pnpm --filter @kai/contracts --filter @kai/database --fail-if-no-match build",
+    "dev": "pnpm prepare:packages && pnpm --parallel --filter @kai/studio-web --filter @kai/api --fail-if-no-match dev",
+    "build": "pnpm prepare:packages && pnpm --filter @kai/studio-web --filter @kai/api --fail-if-no-match build",
+    "typecheck": "pnpm -r typecheck",
+    "pair": "node scripts/pair.mjs",
+    "test": "pnpm exec playwright test"
+  },
+  "devDependencies": {
+    "typescript": "~5.9.3",
+    "@types/node": "^24",
+    "@playwright/test": "^1.55",
+    "prettier": "^3"
+  }
+}

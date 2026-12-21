@@ -1,0 +1,27 @@
+name: knowee-ai-studio
+x-postgres: &postgres
+  image: postgres:17-alpine
+  environment: &env
+    POSTGRES_USER: ${POSTGRES_USER:?}
+    POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    POSTGRES_DB: ${POSTGRES_DB:?}
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+    interval: 3s
+    timeout: 3s
+    retries: 15
+services:
+  db:
+    <<: *postgres
+    ports: ["127.0.0.1:5434:5432"]
+    volumes: ["data:/var/lib/postgresql/data"]
+  test-db:
+    <<: *postgres
+    profiles: ["test"]
+    environment:
+      <<: *env
+      POSTGRES_DB: knowee_ai_studio_test
+    ports: ["127.0.0.1:5435:5432"]
+    tmpfs: ["/var/lib/postgresql/data"]
+volumes:
+  data:

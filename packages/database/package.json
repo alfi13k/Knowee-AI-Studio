@@ -1,0 +1,19 @@
+{
+  "name": "@kai/database",
+  "private": true,
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "generate": "prisma generate",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@prisma/client": "^7",
+    "@prisma/adapter-pg": "^7",
+    "dotenv": "^17"
+  },
+  "devDependencies": {
+    "prisma": "^7"
+  }
+}
