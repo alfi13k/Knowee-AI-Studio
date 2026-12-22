@@ -1,4 +1,5 @@
 "use client";
+import { Generator } from "./generator";
 import { useEffect, useState, useRef } from "react";
 import {
   Layers3,
@@ -46,6 +47,7 @@ export default function Topics() {
     [draft, edit] = useState<Draft>(),
     [children, include] = useState(true),
     [saving, save] = useState(false);
+  const [generator, showGenerator] = useState(false);
   const modal = useRef<HTMLDialogElement>(null);
   async function load(refresh = false) {
     lock(true);
@@ -232,6 +234,12 @@ export default function Topics() {
               <Plus />
               Dodaj pomysł
             </button>
+            <button
+              disabled={!cats.some((c) => c.isActive)}
+              onClick={() => showGenerator(true)}
+            >
+              Generuj pomysły
+            </button>
           </div>
           <div className="tabs">
             <button
@@ -318,6 +326,14 @@ export default function Topics() {
               </center>
             )}
           </section>
+          {generator && (
+            <Generator
+              categories={cats}
+              initial={category}
+              close={() => showGenerator(false)}
+              saved={() => load()}
+            />
+          )}
         </article>
       </section>
       <dialog

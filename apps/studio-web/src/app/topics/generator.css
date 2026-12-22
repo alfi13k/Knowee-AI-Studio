@@ -1,0 +1,109 @@
+.gen {
+  width: min(1120px, 96vw);
+  max-height: 92dvh;
+  padding: 0;
+  background: #f7f8fc;
+}
+.gen > .row,
+.gen > p {
+  position: sticky;
+  top: 0;
+  background: white;
+  z-index: 1;
+  margin: 0;
+  padding: 14px 22px;
+  border-bottom: 1px solid #e6e8f0;
+}
+.gen > p {
+  top: 68px;
+  background: #fff2dc;
+}
+.gen h2 {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.gen h2 svg {
+  color: #5944da;
+  width: 24px;
+  height: 24px;
+}
+.gen .columns {
+  display: grid;
+  grid-template-columns: minmax(320px, 36%) minmax(0, 1fr);
+  padding: 22px;
+  gap: 22px;
+  align-items: start;
+}
+.gen form,
+.suggest,
+.empty {
+  background: white;
+  border: 1px solid #e6e8f0;
+  padding: 18px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.gen form {
+  position: sticky;
+  top: 86px;
+}
+.gen select,
+.suggest input,
+.suggest textarea {
+  width: 100%;
+  margin: 6px 0;
+}
+.gen form button {
+  flex: 1;
+  justify-content: center;
+  padding: 10px;
+}
+.gen form .action {
+  width: 100%;
+}
+.gen .consent {
+  display: flex;
+  font-size: 13px;
+}
+.gen .empty {
+  color: #656d84;
+  margin-top: 12px;
+}
+.suggest {
+  margin-top: 14px;
+  overflow-wrap: anywhere;
+}
+.suggest > b {
+  display: inline-block;
+  font-size: 12px;
+  padding: 4px 10px;
+  background: #dcf7ed;
+  color: #146850;
+  border-radius: 18px;
+  margin-bottom: 6px;
+}
+.suggest > b.review {
+  background: #fff0d5;
+  color: #844c00;
+}
+.suggest input:first-of-type {
+  font-weight: 600;
+}
+.suggest details {
+  margin: 8px 0;
+  color: #575373;
+}
+.suggest .row {
+  margin-top: 10px;
+}
+@media (max-width: 780px), (max-height: 760px) {
+  .gen form {
+    position: static;
+  }
+}
+@media (max-width: 780px) {
+  .gen .columns {
+    grid-template-columns: 1fr;
+  }
+}

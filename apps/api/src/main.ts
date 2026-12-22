@@ -1,3 +1,4 @@
+import { Batches } from "./batches";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
 import {
@@ -27,14 +28,48 @@ function guard(key: string) {
 }
 @Controller()
 class Studio {
+  private batches = new Batches(db);
+  @Get("batches") batchesList() {
+    return this.batches.list();
+  }
+  @Post("batches") async submit(
+    @Headers("x-studio") k: string,
+    @Body() body: unknown,
+  ) {
+    guard(k);
+    await this.fresh();
+    return this.batches.submit(body);
+  }
+  @Post("batches/:id/cancel") cancel(
+    @Headers("x-studio") k: string,
+    @Param("id") id: string,
+  ) {
+    guard(k);
+    return this.batches.cancel(this.uuid(id));
+  }
+  @Post("proposals/:id") async decide(
+    @Headers("x-studio") k: string,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    guard(k);
+    if ((body as { action?: string })?.action === "ACCEPT") await this.fresh();
+    return this.batches.decide(this.uuid(id), body);
+  }
+  private async fresh() {
+    await this.sync();
+    if (this.error) throw new ConflictException(this.error);
+  }
   private running?: Promise<void>;
   private error = "";
   private timer?: NodeJS.Timeout;
   onModuleInit() {
+    this.batches.start();
     void this.sync();
     this.timer = setInterval(() => void this.sync(), 900000);
   }
   async onModuleDestroy() {
+    this.batches.stop();
     clearInterval(this.timer);
     await db.$disconnect();
   }

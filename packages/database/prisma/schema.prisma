@@ -42,3 +42,50 @@ model AuditEvent {
   createdAt DateTime @default(now())
   @@unique([topicId,revision])
 }
+
+model IdeaBatch {
+  id String @id @db.Uuid
+  categoryId String @db.Uuid
+  label String
+  brief String
+  requested Int
+  model String
+  promptVersion String
+  snapshotId String
+  state String
+  note String @default("")
+  leaseUntil DateTime?
+  createdAt DateTime @default(now())
+  reservedMicros Int
+  usedMicros Int?
+  usage Json?
+  proposals Proposal[]
+  @@index([state,createdAt])
+}
+
+model Proposal {
+  id String @id @default(uuid()) @db.Uuid
+  batchId String @db.Uuid
+  batch IdeaBatch @relation(fields:[batchId],references:[id])
+  title String
+  scope String
+  semantic Json
+  status String @default("PENDING")
+  topicId String? @unique @db.Uuid
+  revision Int @default(1)
+  decisions DuplicateDecision[]
+  createdAt DateTime @default(now())
+  @@index([batchId])
+}
+
+model DuplicateDecision {
+  id String @id @default(uuid()) @db.Uuid
+  proposalId String @db.Uuid
+  proposal Proposal @relation(fields:[proposalId],references:[id])
+  revision Int
+  action String
+  reason String
+  compared Json
+  createdAt DateTime @default(now())
+  @@unique([proposalId,revision])
+}
