@@ -176,54 +176,20 @@ export async function generate(
       },
     },
   };
-  if (Buffer.byteLength(JSON.stringify(request)) > 32000) throw Error();
-  const r = await fetch("https://api.openai.com/v1/responses", {
-    method: "POST",
-    headers: {
-      Authorization: "Bearer " + process.env.OPENAI_API_KEY,
-      "Content-Type": "application/json",
-    },
-    body: JSON.stringify(request),
-    signal,
-    redirect: "error",
-  });
-  if (!r.ok) throw Error(String(r.status));
-  const response = z
-    .object({
-      id: z.string(),
-      status: z.string(),
-      usage: z.object({
-        input_tokens: z.int().nonnegative(),
-        output_tokens: z.int().nonnegative(),
-      }),
-      output: z.array(
-        z.object({
-          content: z
-            .array(z.object({ type: z.string(), text: z.string().optional() }))
-            .optional(),
-        }),
-      ),
-    })
-    .parse(await r.json());
-  const usage = {
-    ...response.usage,
-    id: response.id,
-    compared: context.length,
-    total: pool.length,
-  };
-  const usedMicros = Math.ceil(
-    (usage.input_tokens * 4 + usage.output_tokens * 16) / 10,
-  );
-  const raw = response.output
-    .flatMap((x) => x.content ?? [])
-    .find((c) => c.type === "output_text")?.text;
+  const {
+    raw,
+    usage: cost,
+    usedMicros,
+    status,
+  } = await respond(request, signal);
+  const usage = { ...cost, compared: context.length, total: pool.length };
   const proposals: {
     id: string;
     title: string;
     scope: string;
     semantic: string[];
   }[] = [];
-  if (raw && response.status === "completed") {
+  if (raw && status === "completed") {
     let value: unknown;
     try {
       value = JSON.parse(raw);
@@ -268,4 +234,47 @@ export async function generate(
       pool.length +
       " wpisów.",
   };
+}
+
+export async function respond(request: unknown, signal: AbortSignal) {
+  if (Buffer.byteLength(JSON.stringify(request)) > 32000) throw Error();
+  const r = await fetch("https://api.openai.com/v1/responses", {
+    method: "POST",
+    headers: {
+      Authorization: "Bearer " + process.env.OPENAI_API_KEY,
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(request),
+    signal,
+    redirect: "error",
+  });
+  if (!r.ok) throw Error(String(r.status));
+  const response = z
+    .object({
+      id: z.string(),
+      status: z.string(),
+      usage: z.object({
+        input_tokens: z.int().nonnegative(),
+        output_tokens: z.int().nonnegative(),
+      }),
+      output: z.array(
+        z.object({
+          content: z
+            .array(z.object({ type: z.string(), text: z.string().optional() }))
+            .optional(),
+        }),
+      ),
+    })
+    .parse(await r.json());
+  const usage = {
+    ...response.usage,
+    id: response.id,
+  };
+  const usedMicros = Math.ceil(
+    (usage.input_tokens * 4 + usage.output_tokens * 16) / 10,
+  );
+  const raw = response.output
+    .flatMap((x) => x.content ?? [])
+    .find((c) => c.type === "output_text")?.text;
+  return { raw, usage, usedMicros, status: response.status };
 }

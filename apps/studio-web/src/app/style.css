@@ -260,3 +260,10 @@ p {
     padding: 20px;
   }
 }
+.topicItem .entry {
+  flex: 1;
+  min-width: 180px;
+}
+.topicItem .entry strong {
+  white-space: normal;
+}

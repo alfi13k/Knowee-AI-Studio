@@ -148,3 +148,4 @@ export type Dashboard = {
   spent: number;
   batches: Batch[];
 };
+export * from "./workshop";

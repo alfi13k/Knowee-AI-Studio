@@ -37,7 +37,9 @@ export default function Topics() {
       error: "",
       syncedAt: null,
     }),
-    [rows, list] = useState<Draft[]>([]),
+    [rows, list] = useState<
+      (Draft & { articles?: { approved: boolean; topicRevision: number }[] })[]
+    >([]),
     [category, choose] = useState(""),
     [q, search] = useState(""),
     [tree, find] = useState(""),
@@ -300,17 +302,29 @@ export default function Topics() {
                   </a>
                 ))
               : ideas.map((t) => (
-                  <button className="entry" key={t.id} onClick={() => open(t)}>
-                    <div>
-                      <small>
-                        {paths.get(t.categoryId) ||
-                          "Brak kategorii · " + t.lastPath}
-                      </small>
-                      <strong>{t.title}</strong>
-                      {t.scope}
-                    </div>
-                    <span>{t.archived ? "Archiwum" : "Pomysł"}</span>Edytuj
-                  </button>
+                  <div key={t.id} className="row topicItem">
+                    <a className="entry" href={"/topics/" + t.id}>
+                      <div>
+                        <small>
+                          {paths.get(t.categoryId) ||
+                            "Brak kategorii · " + t.lastPath}
+                        </small>
+                        <strong>{t.title}</strong>
+                        {t.scope}
+                      </div>
+                      <span>
+                        {t.archived
+                          ? "Archiwum"
+                          : t.articles?.[0]?.approved &&
+                              t.articles[0].topicRevision === t.revision
+                            ? "Zatwierdzony"
+                            : t.articles?.length
+                              ? "W pracy"
+                              : "Pomysł"}
+                      </span>
+                    </a>
+                    <button onClick={() => open(t)}>Edytuj pomysł</button>
+                  </div>
                 ))}
             {!(mode === "cms" ? cms : ideas).length && (
               <center>

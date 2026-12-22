@@ -1,3 +1,5 @@
+import { write } from "./writing";
+import { article } from "@kai/contracts";
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import {
   series,
@@ -11,7 +13,7 @@ import type { Prisma, createDatabase } from "@kai/database";
 import { hash, compare, corpus, generate, cap, daily, model } from "./ideas";
 type Db = ReturnType<typeof createDatabase>;
 const active = { id: "active" };
-async function budget(tx: Prisma.TransactionClient) {
+export async function budget(tx: Prisma.TransactionClient) {
   const today = new Date();
   today.setUTCHours(0, 0, 0, 0);
   const rows = await tx.ideaBatch.findMany({
@@ -30,7 +32,7 @@ async function catalog(tx: Prisma.TransactionClient) {
   if (!c) throw new ConflictException("Najpierw pobierz katalog CMS.");
   return c.data as Catalog;
 }
-async function atomic<T>(
+export async function atomic<T>(
   db: Db,
   fn: (tx: Prisma.TransactionClient) => Promise<T>,
 ) {
@@ -71,6 +73,7 @@ export class Batches {
     const data = await catalog(this.db),
       pool = await corpus(this.db, data);
     const rows = await this.db.ideaBatch.findMany({
+      where: { topicId: null },
       orderBy: { createdAt: "desc" },
       include: {
         proposals: { orderBy: [{ createdAt: "asc" }, { id: "asc" }] },
@@ -163,7 +166,10 @@ export class Batches {
       });
       if (!job) return;
       const data = await catalog(this.db);
-      if (!process.env.OPENAI_API_KEY || job.snapshotId !== data.snapshotId) {
+      if (
+        !process.env.OPENAI_API_KEY ||
+        (!job.topicId && job.snapshotId !== data.snapshotId)
+      ) {
         await b.updateMany({
           where: { id: job.id, state: "QUEUED" },
           data: {
@@ -174,7 +180,7 @@ export class Batches {
         });
         return;
       }
-      const pool = await corpus(this.db, data);
+      const pool = job.topicId ? [] : await corpus(this.db, data);
       const claim = await b.updateMany({
         where: { id: job.id, state: "QUEUED" },
         data: { state: "RUNNING", leaseUntil: new Date(Date.now() + 120000) },
@@ -184,6 +190,23 @@ export class Batches {
       this.pending = { id: job.id, controller };
       const where = { id: job.id, state: "RUNNING" };
       try {
+        if (job.topicId && job.baseVersion) {
+          const base = await this.db.articleVersion.findUniqueOrThrow({
+            where: {
+              topicId_version: {
+                topicId: job.topicId,
+                version: job.baseVersion,
+              },
+            },
+          });
+          const result = await write(
+            job,
+            article.parse(base.content),
+            AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+          );
+          await b.update({ where, data: result });
+          return;
+        }
         const { proposals, ...receipt } = await generate(
           job,
           pool,

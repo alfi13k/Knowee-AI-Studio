@@ -63,7 +63,11 @@ test("CMS → Studio, zapis, duplikaty i archiwizacja", async ({
   await expect(page.getByText(title)).toBeVisible();
   await page.reload();
   await expect(page.getByText(title)).toBeVisible();
-  await page.getByText(title).click();
+  await page
+    .locator(".topicItem")
+    .filter({ hasText: title })
+    .getByText("Edytuj pomysł")
+    .click();
   await page.getByText("Archiwizuj").click();
   await expect(page.getByText("Przywróć")).toHaveCount(0);
   await expect(
