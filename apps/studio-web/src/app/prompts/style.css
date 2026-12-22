@@ -1,0 +1,21 @@
+.prompts article {
+  max-width: 980px;
+}
+.prompts .panel {
+  margin: 18px 0;
+}
+.prompts pre {
+  font:
+    15px/1.7 Inter,
+    Arial,
+    sans-serif;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-width: 100%;
+}
+.prompts select {
+  width: 100%;
+}
+.prompts section {
+  min-width: 0;
+}

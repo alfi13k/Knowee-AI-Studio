@@ -149,3 +149,4 @@ export type Dashboard = {
   batches: Batch[];
 };
 export * from "./workshop";
+export * from "./materials";

@@ -1,3 +1,5 @@
+import { Materials } from "./materials";
+import { registry } from "./prompts";
 import { Workshop } from "./workshop";
 import { findSources } from "./writing";
 import type { NestExpressApplication } from "@nestjs/platform-express";
@@ -31,6 +33,45 @@ function guard(key: string) {
 }
 @Controller()
 class Studio {
+  private materials = new Materials(db);
+  @Get("prompts") async prompts() {
+    return {
+      ...registry(),
+      runs: await db.ideaBatch.findMany({
+        where: { model: { startsWith: "claude-" } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+        select: {
+          id: true,
+          label: true,
+          createdAt: true,
+          promptVersion: true,
+          state: true,
+          model: true,
+          usedMicros: true,
+        },
+      }),
+    };
+  }
+  @Get("prompts/:id") async prompt(@Param("id") id: string) {
+    const row = await db.ideaBatch.findUnique({
+      where: { id: this.uuid(id) },
+      select: { requestBody: true, usage: true },
+    });
+    if (!row) throw new NotFoundException();
+    return row;
+  }
+  @Get("topics/:id/materials") materialsList(@Param("id") id: string) {
+    return this.materials.list(this.uuid(id));
+  }
+  @Post("topics/:id/materials") material(
+    @Headers("x-studio") k: string,
+    @Param("id") id: string,
+    @Body() b: unknown,
+  ) {
+    guard(k);
+    return this.materials.save(this.uuid(id), b);
+  }
   private workshop = new Workshop(db);
   @Post("sources/search") sources(
     @Headers("x-studio") k: string,

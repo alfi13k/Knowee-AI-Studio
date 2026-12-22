@@ -10,7 +10,9 @@ import {
   type Dashboard,
 } from "@kai/contracts";
 import type { Prisma, createDatabase } from "@kai/database";
-import { hash, compare, corpus, generate, cap, daily, model } from "./ideas";
+import { hash, compare, corpus, generate } from "./ideas";
+import { model, cap, daily } from "./prompts";
+import { derive } from "./derive";
 type Db = ReturnType<typeof createDatabase>;
 const active = { id: "active" };
 export async function budget(tx: Prisma.TransactionClient) {
@@ -80,7 +82,7 @@ export class Batches {
       },
     });
     return {
-      enabled: !!process.env.OPENAI_API_KEY,
+      enabled: !!process.env.ANTHROPIC_API_KEY,
       model,
       cap,
       daily,
@@ -99,7 +101,7 @@ export class Batches {
         "Sprawdź kategorię, liczbę i treść propozycji.",
       );
     const { id, brief, categoryId, count, manual, confirmMicros } = result.data;
-    if (!manual && (!process.env.OPENAI_API_KEY || confirmMicros !== cap))
+    if (!manual && (!process.env.ANTHROPIC_API_KEY || confirmMicros !== cap))
       throw new BadRequestException("Skonfiguruj klucz i potwierdź limit.");
     return atomic(this.db, async (tx) => {
       const old = await tx.ideaBatch.findUnique({ where: { id } });
@@ -118,7 +120,7 @@ export class Batches {
           snapshotId: data.snapshotId,
           requested: manual?.length ?? count,
           model: manual ? "manual" : model,
-          promptVersion: "ideas-pl-1",
+          promptVersion: "ideas-en-1",
           reservedMicros: manual ? 0 : cap,
           usedMicros: manual ? 0 : null,
           state: manual ? "DONE" : "QUEUED",
@@ -157,7 +159,7 @@ export class Batches {
         where: { state: "RUNNING", leaseUntil: { lt: new Date() } },
         data: {
           state: "UNKNOWN",
-          note: "Utracono połączenie. Sprawdź użycie w OpenAI przed kolejną serią.",
+          note: "Utracono połączenie. Sprawdź użycie w Anthropic przed kolejną serią.",
         },
       });
       const job = await b.findFirst({
@@ -167,7 +169,9 @@ export class Batches {
       if (!job) return;
       const data = await catalog(this.db);
       if (
-        !process.env.OPENAI_API_KEY ||
+        job.model !== model ||
+        !job.promptVersion.endsWith("-en-1") ||
+        !process.env.ANTHROPIC_API_KEY ||
         (!job.topicId && job.snapshotId !== data.snapshotId)
       ) {
         await b.updateMany({
@@ -175,7 +179,7 @@ export class Batches {
           data: {
             state: "FAILED",
             usedMicros: 0,
-            note: "Zmieniony katalog lub brak klucza. Utwórz nową serię.",
+            note: "Zmieniony model, katalog lub brak klucza. Utwórz nową serię.",
           },
         });
         return;
@@ -189,6 +193,12 @@ export class Batches {
       const controller = new AbortController();
       this.pending = { id: job.id, controller };
       const where = { id: job.id, state: "RUNNING" };
+      const record = async (request: object) => {
+        await b.update({
+          where,
+          data: { requestBody: JSON.parse(JSON.stringify(request)) },
+        });
+      };
       try {
         if (job.topicId && job.baseVersion) {
           const base = await this.db.articleVersion.findUniqueOrThrow({
@@ -199,10 +209,45 @@ export class Batches {
               },
             },
           });
+          if (job.kind) {
+            const result = await derive(
+              job,
+              article.parse(base.content),
+              AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+              record,
+            );
+            const { items, ...receipt } = result;
+            await b.update({
+              where,
+              data: {
+                ...receipt,
+                materials: {
+                  create: items.map((content) => ({
+                    topicId: job.topicId!,
+                    kind: job.kind!,
+                    baseVersion: job.baseVersion!,
+                    content,
+                    state: "DRAFT",
+                    versions: {
+                      create: {
+                        revision: 1,
+                        baseVersion: job.baseVersion!,
+                        content,
+                        state: "DRAFT",
+                        action: "AI",
+                      },
+                    },
+                  })),
+                },
+              },
+            });
+            return;
+          }
           const result = await write(
             job,
             article.parse(base.content),
             AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+            record,
           );
           await b.update({ where, data: result });
           return;
@@ -211,6 +256,7 @@ export class Batches {
           job,
           pool,
           AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+          record,
         );
         await b.update({
           where,
@@ -222,7 +268,14 @@ export class Batches {
         });
       } catch (e) {
         const code = (e as Error).message;
-        const refused = ["400", "401", "403", "404", "429"].includes(code);
+        const refused = [
+          "oversize",
+          "400",
+          "401",
+          "403",
+          "404",
+          "429",
+        ].includes(code);
         await b.updateMany({
           where,
           data: refused
@@ -230,11 +283,15 @@ export class Batches {
                 state: "FAILED",
                 usedMicros: 0,
                 note:
-                  "OpenAI HTTP " + code + " · sprawdź klucz, dostęp i limity.",
+                  code === "oversize"
+                    ? "Skróć materiały wejściowe. Nie wysłano żądania."
+                    : "Anthropic HTTP " +
+                      code +
+                      " · sprawdź klucz, dostęp i limity.",
               }
             : {
                 state: "UNKNOWN",
-                note: "Nie potwierdzono kosztu. Sprawdź użycie w OpenAI. Bez automatycznej ponownej próby.",
+                note: "Nie potwierdzono kosztu. Sprawdź użycie w Anthropic. Bez automatycznej ponownej próby.",
               },
         });
       }

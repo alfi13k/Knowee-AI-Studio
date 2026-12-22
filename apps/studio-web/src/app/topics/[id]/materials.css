@@ -1,0 +1,39 @@
+.mat .spread {
+  grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+}
+.mat .setup {
+  display: grid;
+  grid-template-columns: 90px 1fr;
+  gap: 12px;
+}
+.mat .sheet .matRow {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 12px 16px;
+  overflow-wrap: anywhere;
+}
+.mat .sheet .matRow small {
+  margin: 0 0 5px;
+}
+.mat .proof {
+  padding: 10px 14px;
+  background: #f6f7fc;
+  border-radius: 12px;
+  margin: 12px 0;
+}
+.mat .row input:is([type="checkbox"], [type="radio"]) {
+  width: 17px;
+  min-width: 17px;
+  flex: none;
+  accent-color: #5944da;
+}
+.mat .sheet details {
+  max-height: 240px;
+  overflow: auto;
+}
+@media (max-width: 950px) {
+  .mat .spread {
+    grid-template-columns: 1fr;
+  }
+}
