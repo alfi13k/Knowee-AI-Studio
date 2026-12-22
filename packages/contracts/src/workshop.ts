@@ -71,6 +71,8 @@ export type Task = {
 export type Desk = {
   tagNames: string[];
   topic: {
+    shipment: string;
+    cmsId: string | null;
     title: string;
     scope: string;
     revision: number;

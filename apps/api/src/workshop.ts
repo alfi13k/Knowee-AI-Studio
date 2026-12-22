@@ -85,6 +85,8 @@ export class Workshop {
       const topic = await tx.studioTopic.findUniqueOrThrow({
         where: { id: topicId, revision: v.topicRevision },
       });
+      if (topic.shipment !== "OPEN")
+        throw new ConflictException("Pakiet jest zablokowany.");
       if (topic.archived)
         throw new ConflictException("Przywróć temat z archiwum.");
       const current = await tx.articleVersion.findFirst({

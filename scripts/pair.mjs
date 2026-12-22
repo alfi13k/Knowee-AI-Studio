@@ -28,6 +28,8 @@ if (
   throw Error("Sprawdź zgodność AI_STUDIO_READ_KEY w obu plikach .env");
 const key = old || local || randomBytes(32).toString("hex");
 const line = "\nAI_STUDIO_READ_KEY=" + key + "\n";
+if (!existsSync(root + "/apps/api/src/import-studio.ts"))
+  throw Error("Najpierw zaktualizuj CMS do etapu 5.");
 if (!existsSync(".env")) {
   const pass = randomBytes(24).toString("hex");
   writeFileSync(
@@ -40,6 +42,22 @@ DATABASE_URL=postgresql://kai:${pass}@127.0.0.1:5434/knowee_ai_studio` + line,
   );
 } else if (!local) appendFileSync(".env", line);
 if (!old) appendFileSync(cms, line);
+const writeKey = (p) => parseEnv(readFileSync(p, "utf8")).AI_STUDIO_WRITE_KEY;
+const a = writeKey(cms),
+  b = writeKey(".env");
+if (
+  (a && b && a !== b) ||
+  [a, b].some(
+    (v) => v !== undefined && (v === key || !/^[a-zA-Z0-9_-]{32,128}$/.test(v)),
+  )
+)
+  throw Error(
+    "Sprawdź AI_STUDIO_WRITE_KEY. Wymagany odrębny, zgodny klucz importu.",
+  );
+const entry =
+  "\nAI_STUDIO_WRITE_KEY=" + (a || b || randomBytes(32).toString("hex")) + "\n";
+if (!a) appendFileSync(cms, entry);
+if (!b) appendFileSync(".env", entry);
 console.log(
   "Połączono konfiguracje. Uruchom ponownie CMS, następnie w Studio wykonaj pnpm start.",
 );

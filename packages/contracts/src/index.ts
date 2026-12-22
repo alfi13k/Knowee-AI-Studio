@@ -150,3 +150,4 @@ export type Dashboard = {
 };
 export * from "./workshop";
 export * from "./materials";
+export * from "./local";

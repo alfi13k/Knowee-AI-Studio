@@ -38,7 +38,11 @@ export default function Topics() {
       syncedAt: null,
     }),
     [rows, list] = useState<
-      (Draft & { articles?: { approved: boolean; topicRevision: number }[] })[]
+      (Draft & {
+        cmsId?: string;
+        shipment?: string;
+        articles?: { approved: boolean; topicRevision: number }[];
+      })[]
     >([]),
     [category, choose] = useState(""),
     [q, search] = useState(""),
@@ -316,17 +320,30 @@ export default function Topics() {
                         {t.scope}
                       </div>
                       <span>
-                        {t.archived
-                          ? "Archiwum"
-                          : t.articles?.[0]?.approved &&
-                              t.articles[0].topicRevision === t.revision
-                            ? "Zatwierdzony"
-                            : t.articles?.length
-                              ? "W pracy"
-                              : "Pomysł"}
+                        {t.cmsId
+                          ? "✓ Ukończone"
+                          : t.archived
+                            ? "Archiwum"
+                            : t.articles?.[0]?.approved &&
+                                t.articles[0].topicRevision === t.revision
+                              ? "Zatwierdzony"
+                              : t.articles?.length
+                                ? "W pracy"
+                                : "Pomysł"}
                       </span>
                     </a>
-                    <button onClick={() => open(t)}>Edytuj pomysł</button>
+                    {t.cmsId ? (
+                      <a href={"http://127.0.0.1:3000/topics/" + t.cmsId}>
+                        Otwórz w CMS
+                      </a>
+                    ) : (
+                      <button
+                        disabled={t.shipment !== "OPEN"}
+                        onClick={() => open(t)}
+                      >
+                        Edytuj pomysł
+                      </button>
+                    )}
                   </div>
                 ))}
             {!(mode === "cms" ? cms : ideas).length && (

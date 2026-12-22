@@ -41,7 +41,7 @@ export class Materials {
       orderBy: { createdAt: "desc" },
     });
     const jobs = await this.db.ideaBatch.findMany({
-      where: { topicId, kind: { not: null } },
+      where: { topicId, kind: { in: ["facts", "cards", "questions"] } },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -71,6 +71,7 @@ export class Materials {
       });
       if (
         topic.archived ||
+        topic.shipment !== "OPEN" ||
         !current?.approved ||
         current.version !== v.baseVersion ||
         current.topicRevision !== topic.revision

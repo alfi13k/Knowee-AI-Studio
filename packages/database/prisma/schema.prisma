@@ -18,6 +18,12 @@ model Catalog {
 }
 
 model StudioTopic {
+  locales String[] @default([])
+  shipment String @default("OPEN")
+  exportId String? @db.Uuid
+  packageHash String?
+  cmsId String? @db.Uuid
+  acceptedAt DateTime?
   materials Material[]
   articles ArticleVersion[]
   tasks IdeaBatch[]
@@ -140,4 +146,17 @@ model MaterialVersion {
   action String
   createdAt DateTime @default(now())
   @@id([materialId,revision])
+}
+
+model LocalText {
+  topicId String @db.Uuid
+  item String @db.Uuid
+  locale String
+  source String
+  revision Int
+  approved Boolean
+  origin String
+  fields Json
+  createdAt DateTime @default(now())
+  @@id([topicId,item,locale,revision])
 }

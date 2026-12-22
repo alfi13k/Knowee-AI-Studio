@@ -96,9 +96,11 @@ export default function Prompts() {
                 <strong>Dane dołączane do instrukcji</strong>
                 {entry.data}
                 <h3>Co sprawdza Studio</h3>
-                {choice === 0
-                  ? "Porównuje tytuły i zakresy. Pomysł wymaga sprawdzenia przed użyciem."
-                  : "Sprawdza format odpowiedzi. Każdy blok treści artykułu poza nagłówkiem wymaga poprawnych numerów źródeł. Materiały muszą wskazywać sprawdzone bloki. Zgodność faktów i poprawność języka potwierdza redaktor."}
+                {entry.version.startsWith("translate-")
+                  ? "Wymagany jest jeden wynik dla każdego pola. Sprawdź znaczenie i zgodność odpowiedzi przed zatwierdzeniem."
+                  : choice === 0
+                    ? "Porównuje tytuły i zakresy. Pomysł wymaga sprawdzenia przed użyciem."
+                    : "Sprawdza format odpowiedzi. Każdy blok treści artykułu poza nagłówkiem wymaga poprawnych numerów źródeł. Materiały muszą wskazywać sprawdzone bloki. Zgodność faktów i poprawność języka potwierdza redaktor."}
                 <p>
                   Poprawne odwołanie nie gwarantuje prawdziwości zdania. Sprawdź
                   dowód, liczby i kontekst.

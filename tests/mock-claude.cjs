@@ -5,7 +5,16 @@ if (
 )
   throw Error("Test environment only");
 const realFetch = global.fetch;
+let interrupt = true;
 global.fetch = async (url, params) => {
+  if (String(url).endsWith("/integrations/ai-studio/import") && interrupt) {
+    const response = await realFetch(url, params);
+    if (!response.ok) return response;
+    await response.json();
+    interrupt = false;
+    throw Error("Simulated loss of acknowledgement");
+  }
+
   if (String(url).startsWith("https://api.crossref.org/works?"))
     return Response.json({
       message: {
@@ -34,7 +43,19 @@ global.fetch = async (url, params) => {
   const fields = payload.output_config.format.schema.properties;
   if (input.brief === "timeout") throw Error("timeout");
   let value;
-  if (fields.ideas)
+  if (fields.translations)
+    value = {
+      translations: Object.entries(input.fields).map(([key, text]) => ({
+        key,
+        text:
+          text === "True"
+            ? "Prawda"
+            : text === "False"
+              ? "Fałsz"
+              : input.locale + " " + text,
+      })),
+    };
+  else if (fields.ideas)
     value = {
       ideas: [
         {

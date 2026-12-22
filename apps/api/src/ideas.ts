@@ -17,7 +17,10 @@ export async function corpus(
   data: Catalog,
 ): Promise<Candidate[]> {
   const all: Candidate[] = [];
+  const studio = await tx.studioTopic.findMany();
+  const linked = new Set(studio.map((t) => t.cmsId));
   for (const t of data.topics) {
+    if (linked.has(t.id)) continue;
     all.push({
       key: "cms:" + t.id,
       categoryId: t.categoryId,
@@ -34,7 +37,7 @@ export async function corpus(
         origin: "Artykuł CMS",
       });
   }
-  for (const t of await tx.studioTopic.findMany())
+  for (const t of studio)
     all.push({
       key: "studio:" + t.id,
       title: t.title,
