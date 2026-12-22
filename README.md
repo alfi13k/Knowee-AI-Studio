@@ -61,3 +61,27 @@ Studio porównuje słownictwo z całym pobranym katalogiem i historią. Tożsamy
 ### Testy etapu 2
 
 W opisanym wyżej izolowanym środowisku testowym ustaw STUDIO_E2E=test, MOCK_STUDIO=1, OPENAI_API_KEY=fake-key i uruchom zbudowany backend z katalogu głównego przez `node -r ./tests/mock-openai.cjs apps/api/dist/main.js` z bazą knowee_ai_studio_test. Uruchom frontend, testowy CMS i `pnpm test`. Atrapa zastępuje wyłącznie żądanie do OpenAI, weryfikuje format i symuluje także timeout.
+
+## Etap 3 · Warsztat artykułu
+
+Aktualizacja z etapu 2 wymaga tylko przełączenia Studio na feature/article-workshop i wykonania `pnpm start`. Migracja 20261222000200_workshop tworzy tabelę ArticleVersion i rozszerza kolejkę IdeaBatch. Nie ma zmian w bazie CMS. Nie trzeba ponownie parować aplikacji.
+
+### Pierwszy artykuł
+
+1. W Tematach kliknij tytuł pomysłu. „Edytuj pomysł” zmienia dane tematu. Kliknięcie tytułu w zakładce istniejących tematów CMS nadal otwiera CMS.
+2. W „Źródła i zakres” wprowadź publikację ręcznie lub wyszukaj jej metadane. Do [Crossref](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) trafia wpisana fraza po kliknięciu „Szukaj w Crossref”. Spróbuj angielskich słów kluczowych. Jeśli usługa jest niedostępna, nadal działa formularz ręczny.
+3. Otwórz publikację samodzielnie. Wpisz tytuł, adres, rzeczywistą datę dostępu, potwierdzony fakt i miejsce w publikacji. Dodaj ograniczenia, jednostki i zastrzeżenia. Sprawdzenie potwierdź dopiero po odczytaniu oryginału. DOI i wynik wyszukiwania same nie potwierdzają faktu. Studio nie pobiera treści stron z podanych adresów.
+4. Przygotuj konspekt w „Plan” i treść w „Artykuł”. Możesz pisać bez AI. Generator korzysta z osobnych poleceń dla planu i tekstu. Udostępniane są tytuł tematu, zakres, plan, instrukcja i notatki ze sprawdzonych publikacji, w tym ich tytuły, twierdzenia, miejsca i ograniczenia. Każde zlecenie ma osobne potwierdzenie i korzysta ze wspólnego budżetu z etapu 2. Nie umieszczaj danych poufnych w wysyłanych polach.
+5. Przyjęcie propozycji zapisuje nową wersję. Wygenerowanie tekstu nie zatwierdza jego prawdziwości. W zakładce Artykuł sprawdź każdy blok, zaznacz powiązane źródła i potwierdź zgodność. Zmiana tekstu, rodzaju bloku lub przypisanego źródła w edytorze cofa tę kontrolę. Podgląd „Dowody” pokazuje powiązania. Podgląd telefonu pokazuje opis kadru 4:3 w miejscu przyszłego zdjęcia.
+6. W „Kontrola” oddzielono wymagania od zaleceń. Przed zatwierdzeniem wymagamy tytułu, zajawki, treści oraz sprawdzonych dowodów przy blokach poza nagłówkami. Brak minimalnej liczby słów. Reguła Studio 1 liczy słowa w akapitach, listach, ramkach i cytatach przy prędkości 200 słów na minutę. Wynik może różnić się od licznika CMS.
+7. Autozapis działa po 1,8 s bezczynności. Przed wyjściem sprawdź komunikat o zapisie. W „Historia” kliknij wybraną wersję, porównaj ją z bieżącą i przywróć jako nowy szkic. W przypadku konfliktu dwóch okien skopiuj poprawki przed odświeżeniem. Zlecenie AI pamięta numer wersji i rewizję tematu. Starszy wynik można czytać i kopiować bez automatycznego zastąpienia nowszego tekstu.
+
+### Model i ograniczenia
+
+Każdy temat ma jedną historię pełnych, walidowanych migawek JSON. Ostatni numer wersji określa bieżący artykuł. Źródła i bloki mają trwałe UUID w ramach szkicu. Jedna karta źródła zawiera jedną notatkę dowodową. Dla kolejnego twierdzenia z innego miejsca tej samej publikacji dodaj kolejną kartę. W tabelach i wykresach separator kolumn to znak |. Dla wykresu w każdym wierszu wpisz etykietę i nieujemną liczbę. Tabele muszą być prostokątne.
+
+Przegląd wersji i zatwierdzenie pozostają w Studio. Przesłanie do CMS oraz publikacja nie są częścią tego etapu. Dane trafiają do bazy Studio, więc wykonuj jej osobne kopie.
+
+### Testy
+
+Uruchom według procedury etapu 2 na osobnych bazach. Test warsztatu działa również bez klucza i zmiennej MOCK_STUDIO, wtedy wpisuje źródło i tekst ręcznie. Atrapa z testów symuluje wyszukiwanie Crossref oraz odpowiedzi OpenAI i pozwala sprawdzić przepływ bez kosztów.

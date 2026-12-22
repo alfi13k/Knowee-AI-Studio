@@ -1,3 +1,6 @@
+import { Workshop } from "./workshop";
+import { findSources } from "./writing";
+import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Batches } from "./batches";
 import "reflect-metadata";
 import { NestFactory } from "@nestjs/core";
@@ -28,6 +31,31 @@ function guard(key: string) {
 }
 @Controller()
 class Studio {
+  private workshop = new Workshop(db);
+  @Post("sources/search") sources(
+    @Headers("x-studio") k: string,
+    @Body("query") query: unknown,
+  ) {
+    guard(k);
+    return findSources(query);
+  }
+  @Get("topics/:id/article") article(@Param("id") id: string) {
+    return this.workshop.read(this.uuid(id));
+  }
+  @Get("topics/:id/article/:version") previous(
+    @Param("id") id: string,
+    @Param("version") version: string,
+  ) {
+    return this.workshop.previous(this.uuid(id), Number(version));
+  }
+  @Post("topics/:id/article") saveArticle(
+    @Headers("x-studio") k: string,
+    @Param("id") id: string,
+    @Body() body: unknown,
+  ) {
+    guard(k);
+    return this.workshop.save(this.uuid(id), body);
+  }
   private batches = new Batches(db);
   @Get("batches") batchesList() {
     return this.batches.list();
@@ -119,6 +147,13 @@ class Studio {
     @Query("q") q?: string,
   ) {
     return db.studioTopic.findMany({
+      include: {
+        articles: {
+          orderBy: { version: "desc" },
+          take: 1,
+          select: { approved: true, topicRevision: true },
+        },
+      },
       where: {
         categoryId: categoryId ? this.uuid(categoryId) : undefined,
         title: { contains: q, mode: "insensitive" },
@@ -217,7 +252,8 @@ class Studio {
 @Module({ controllers: [Studio] })
 class App {}
 async function start() {
-  const app = await NestFactory.create(App);
+  const app = await NestFactory.create<NestExpressApplication>(App);
+  app.useBodyParser("json", { limit: "1mb" });
   app.setGlobalPrefix("api/v1");
   app.enableShutdownHooks();
   await app.listen(3101, "127.0.0.1");

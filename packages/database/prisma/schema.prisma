@@ -18,6 +18,8 @@ model Catalog {
 }
 
 model StudioTopic {
+  articles ArticleVersion[]
+  tasks IdeaBatch[]
   id String @id @default(uuid()) @db.Uuid
   categoryId String @db.Uuid
   lastPath String
@@ -44,6 +46,12 @@ model AuditEvent {
 }
 
 model IdeaBatch {
+  topicId String? @db.Uuid
+  topic StudioTopic? @relation(fields:[topicId],references:[id])
+  baseVersion Int?
+  input Json?
+  result Json?
+  @@index([topicId,createdAt])
   id String @id @db.Uuid
   categoryId String @db.Uuid
   label String
@@ -88,4 +96,17 @@ model DuplicateDecision {
   compared Json
   createdAt DateTime @default(now())
   @@unique([proposalId,revision])
+}
+
+model ArticleVersion {
+  topicId String @db.Uuid
+  topic StudioTopic @relation(fields:[topicId],references:[id])
+  version Int
+  topicRevision Int
+  content Json
+  action String
+  origin String
+  approved Boolean
+  createdAt DateTime @default(now())
+  @@id([topicId,version])
 }

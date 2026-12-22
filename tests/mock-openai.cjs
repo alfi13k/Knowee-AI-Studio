@@ -6,10 +6,48 @@ if (
   throw Error("Test environment only");
 const realFetch = global.fetch;
 global.fetch = async (url, params) => {
+  if (String(url).startsWith("https://api.crossref.org/works?"))
+    return Response.json({
+      message: {
+        items: [
+          {
+            title: ["Publikacja testowa"],
+            DOI: "10.1234/abc",
+            author: [{ family: "Test" }],
+          },
+        ],
+      },
+    });
   if (url !== "https://api.openai.com/v1/responses")
     return realFetch(url, params);
   const payload = JSON.parse(params.body),
     input = JSON.parse(payload.input);
+  if (
+    input.sources?.length &&
+    payload.text.format.strict &&
+    payload.store === false
+  ) {
+    const value =
+      payload.text.format.name === "knowee_outline"
+        ? { outline: "Wprowadzenie S1", gaps: "" }
+        : {
+            title: "Tytuł AI",
+            cover: "Portret",
+            lead: "Przykład",
+            gaps: "Brakuje daty.",
+            blocks: [
+              { type: "paragraph", text: "Akapit wygenerowany.", refs: [1] },
+            ],
+          };
+    return Response.json({
+      status: "completed",
+      id: "mock",
+      usage: { input_tokens: 1000, output_tokens: 500 },
+      output: [
+        { content: [{ type: "output_text", text: JSON.stringify(value) }] },
+      ],
+    });
+  }
   if (
     payload.store !== false ||
     !payload.text.format.strict ||
