@@ -1,4 +1,6 @@
 "use client";
+import { Materials } from "./materials";
+import { styleWarnings, type Section } from "@kai/contracts";
 import { use, useEffect, useState, useRef } from "react";
 import {
   type Article,
@@ -93,7 +95,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     if (
       generation &&
       !confirm(
-        "Przekazać do OpenAI tytuł, zakres, plan, wskazówki i sprawdzone notatki ze źródeł? Rezerwacja " +
+        "Przekazać do Anthropic tytuł, zakres, plan, wskazówki i sprawdzone notatki ze źródeł? Rezerwacja " +
           money(desk.cap) +
           ".",
       )
@@ -175,6 +177,9 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
     report = check(a);
   const approved =
     current?.approved && current.topicRevision === topic.revision && !dirty;
+  const warnings = styleWarnings(
+    [a.title, a.lead, ...a.blocks.map((b) => b.text)].join(" "),
+  );
   const job = jobs.find((j) => j.id === jobId) ?? jobs[0];
   const canGenerate =
     desk.enabled &&
@@ -218,7 +223,8 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
         </>
       ) : (
         <small>
-          Możesz pisać ręcznie. Generowanie wymaga OPENAI_API_KEY w .env Studio.
+          Możesz pisać ręcznie. Generowanie wymaga ANTHROPIC_API_KEY w .env
+          Studio.
         </small>
       )}
       {job && (
@@ -313,6 +319,14 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
       </header>
       <article>
         <h1>{topic.title}</h1>
+        <a
+          style={{ float: "right" }}
+          href="/prompts"
+          target="_blank"
+          rel="noreferrer"
+        >
+          Claude Sonnet 5.5 · EN · Prompty ↗
+        </a>
         <div>{topic.scope}</div>
         <div className="labels">
           {desk.tagNames.map((name, i) => (
@@ -329,166 +343,198 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           </p>
         )}
         <div className="tabs">
-          {["Źródła i zakres", "Plan", "Artykuł", "Kontrola", "Historia"].map(
-            (label, i) => (
-              <button key={i} aria-pressed={tab === i} onClick={() => show(i)}>
-                {label}
-              </button>
-            ),
-          )}
+          {[
+            "Źródła i zakres",
+            "Plan",
+            "Artykuł",
+            "Kontrola",
+            "Historia",
+            "Ciekawostki",
+            "Fiszki",
+            "Pytania i odpowiedzi",
+          ].map((label, i) => (
+            <button
+              key={i}
+              aria-pressed={tab === i}
+              onClick={() => {
+                if (
+                  tab === i ||
+                  !document.querySelector("[data-unsaved=true]") ||
+                  window.confirm("Porzucić niezapisany materiał?")
+                )
+                  show(i);
+              }}
+            >
+              {label}
+            </button>
+          ))}
         </div>
         {error && <p role="alert">{error}</p>}
-        <div className="spread">
-          <fieldset disabled={topic.archived}>
-            {tab === 0 && <Sources a={a} edit={edit} />}
-            {tab === 1 && (
-              <section className="sheet">
-                <label>
-                  Plan artykułu
-                  <textarea
-                    rows={10}
-                    value={a.outline}
-                    maxLength={8000}
-                    placeholder="Każda sekcja w osobnym wierszu"
-                    onChange={(e) => edit({ ...a, outline: e.target.value })}
-                  />
-                </label>
-              </section>
-            )}
-            {(tab === 1 || tab === 2) && tools}
-            {tab === 2 && <Blocks a={a} edit={edit} />}
-            {tab === 3 && (
-              <section className="sheet">
-                <h2>Kontrola redakcyjna</h2>
-                <h3>Wymagania</h3>
-                {report.issues.length
-                  ? report.issues.map((t) => <p key={t}>{t}</p>)
-                  : "Wszystkie wymagane pola są kompletne."}
-                <h3>Zalecenia</h3>
-                {report.advice.map((t) => (
-                  <div key={t}>· {t}</div>
-                ))}
-                <small>
-                  Reguła Studio 1 · 200 słów/min. Licznik obejmuje akapity,
-                  ramki, listy i cytaty.
-                </small>
-                <small>
-                  Sprawdź samodzielnie tytuł, zajawkę oraz zgodność faktów.
-                  Zatwierdzenie dotyczy tylko Studio.
-                </small>
-                <button
-                  className="action"
-                  disabled={approved || busy || !!report.issues.length}
-                  onClick={() => run("APPROVE")}
-                >
-                  <Check />
-                  {approved ? "Zatwierdzony" : "Zatwierdź artykuł"}
-                </button>
-              </section>
-            )}
-            {tab === 4 && (
-              <section className="sheet">
-                <h2>Historia wersji</h2>
-                {!desk.history.length && "Brak zapisanych wersji."}
-                {desk.history.map((h) => (
+        {tab >= 5 ? (
+          <Materials
+            key={tab}
+            topicId={id}
+            desk={desk}
+            approved={!!approved}
+            kind={["facts", "cards", "questions"][tab - 5] as Section}
+          />
+        ) : (
+          <div className="spread">
+            <fieldset disabled={topic.archived}>
+              {tab === 0 && <Sources a={a} edit={edit} />}
+              {tab === 1 && (
+                <section className="sheet">
+                  <label>
+                    Plan artykułu
+                    <textarea
+                      rows={10}
+                      value={a.outline}
+                      maxLength={8000}
+                      placeholder="Każda sekcja w osobnym wierszu"
+                      onChange={(e) => edit({ ...a, outline: e.target.value })}
+                    />
+                  </label>
+                </section>
+              )}
+              {(tab === 1 || tab === 2) && tools}
+              {tab === 2 && <Blocks a={a} edit={edit} />}
+              {tab === 3 && (
+                <section className="sheet">
+                  <h2>Kontrola redakcyjna</h2>
+                  <h3>Wymagania</h3>
+                  {report.issues.length
+                    ? report.issues.map((t) => <p key={t}>{t}</p>)
+                    : "Wszystkie wymagane pola są kompletne."}
+                  <h3>Zalecenia</h3>
+                  {warnings.length > 0 && (
+                    <p>Sprawdź utarte zwroty · {warnings.join(", ")}</p>
+                  )}
+                  {report.advice.map((t) => (
+                    <div key={t}>· {t}</div>
+                  ))}
+                  <small>
+                    Reguła Studio 1 · 200 słów/min. Licznik obejmuje akapity,
+                    ramki, listy i cytaty.
+                  </small>
+                  <small>
+                    Sprawdź samodzielnie tytuł, zajawkę oraz zgodność faktów.
+                    Zatwierdzenie dotyczy tylko Studio.
+                  </small>
                   <button
-                    key={h.version}
-                    aria-pressed={old?.version === h.version}
-                    onClick={() =>
-                      call<Version>(route + "/" + h.version)
-                        .then(compare)
-                        .catch((e) => warn(e.message))
-                    }
+                    className="action"
+                    disabled={approved || busy || !!report.issues.length}
+                    onClick={() => run("APPROVE")}
                   >
-                    v{h.version} ·{" "}
-                    {(
-                      {
-                        AUTO: "Autozapis",
-                        SAVE: "Zapis",
-                        APPROVE: "Zatwierdzenie",
-                      } as Record<string, string>
-                    )[h.action] ?? h.action}{" "}
-                    · {h.origin} · {new Date(h.createdAt).toLocaleString("pl")}
+                    <Check />
+                    {approved ? "Zatwierdzony" : "Zatwierdź artykuł"}
+                  </button>
+                </section>
+              )}
+              {tab === 4 && (
+                <section className="sheet">
+                  <h2>Historia wersji</h2>
+                  {!desk.history.length && "Brak zapisanych wersji."}
+                  {desk.history.map((h) => (
+                    <button
+                      key={h.version}
+                      aria-pressed={old?.version === h.version}
+                      onClick={() =>
+                        call<Version>(route + "/" + h.version)
+                          .then(compare)
+                          .catch((e) => warn(e.message))
+                      }
+                    >
+                      v{h.version} ·{" "}
+                      {(
+                        {
+                          AUTO: "Autozapis",
+                          SAVE: "Zapis",
+                          APPROVE: "Zatwierdzenie",
+                        } as Record<string, string>
+                      )[h.action] ?? h.action}{" "}
+                      · {h.origin} ·{" "}
+                      {new Date(h.createdAt).toLocaleString("pl")}
+                    </button>
+                  ))}
+                  {old && (
+                    <>
+                      <h3>Wersja {old.version} · obok aktualna treść</h3>
+                      <button
+                        disabled={
+                          busy || dirty || old.version === current?.version
+                        }
+                        onClick={() => run("RESTORE", { from: old.version })}
+                      >
+                        Przywróć jako szkic
+                      </button>
+                      <small>
+                        {check(old.content).count} słów ·{" "}
+                        {old.content.sources.length} źródeł
+                      </small>
+                      <div className="fragment">{old.content.outline}</div>
+                      <Preview a={old.content} />
+                      {old.content.sources.map((s) => (
+                        <details key={s.id}>
+                          <summary>{s.name}</summary>
+                          {s.claim} · {s.location} · {s.url}
+                        </details>
+                      ))}
+                    </>
+                  )}
+                </section>
+              )}
+            </fieldset>
+            <section className="reader">
+              <div className="row">
+                <b>
+                  {report.count} słów · {report.minutes} min
+                </b>
+                <small>
+                  Sprawdzone źródła · {a.sources.filter(ready).length}/
+                  {a.sources.length}
+                </small>
+              </div>
+              <div className="row">
+                {["Podgląd", "Dowody"].map((v, i) => (
+                  <button
+                    key={v}
+                    aria-pressed={(view === "phone") === (i === 0)}
+                    onClick={() => mode(i ? "proof" : "phone")}
+                  >
+                    {v}
                   </button>
                 ))}
-                {old && (
-                  <>
-                    <h3>Wersja {old.version} · obok aktualna treść</h3>
-                    <button
-                      disabled={
-                        busy || dirty || old.version === current?.version
-                      }
-                      onClick={() => run("RESTORE", { from: old.version })}
-                    >
-                      Przywróć jako szkic
-                    </button>
-                    <small>
-                      {check(old.content).count} słów ·{" "}
-                      {old.content.sources.length} źródeł
-                    </small>
-                    <div className="fragment">{old.content.outline}</div>
-                    <Preview a={old.content} />
-                    {old.content.sources.map((s) => (
-                      <details key={s.id}>
-                        <summary>{s.name}</summary>
-                        {s.claim} · {s.location} · {s.url}
-                      </details>
-                    ))}
-                  </>
-                )}
-              </section>
-            )}
-          </fieldset>
-          <section className="reader">
-            <div className="row">
-              <b>
-                {report.count} słów · {report.minutes} min
-              </b>
-              <small>
-                Sprawdzone źródła · {a.sources.filter(ready).length}/
-                {a.sources.length}
-              </small>
-            </div>
-            <div className="row">
-              {["Podgląd", "Dowody"].map((v, i) => (
-                <button
-                  key={v}
-                  aria-pressed={(view === "phone") === (i === 0)}
-                  onClick={() => mode(i ? "proof" : "phone")}
-                >
-                  {v}
-                </button>
-              ))}
-            </div>
-            {view === "phone" ? (
-              <Preview a={a} />
-            ) : (
-              <section className="sheet">
-                {!a.sources.length &&
-                  "Dodaj źródło, aby porównać tekst z dowodami."}
-                {a.sources.map((s, i) => (
-                  <div key={s.id}>
-                    <h3>
-                      S{i + 1} · {s.name}
-                    </h3>
-                    {s.claim}
-                    <small>
-                      {s.location} · {s.limitations}
-                    </small>
-                    {a.blocks.map(
-                      (b, j) =>
-                        b.sources.includes(s.id) && (
-                          <div key={b.id}>
-                            B{j + 1} · {b.text}
-                          </div>
-                        ),
-                    )}
-                  </div>
-                ))}
-              </section>
-            )}
-          </section>
-        </div>
+              </div>
+              {view === "phone" ? (
+                <Preview a={a} />
+              ) : (
+                <section className="sheet">
+                  {!a.sources.length &&
+                    "Dodaj źródło, aby porównać tekst z dowodami."}
+                  {a.sources.map((s, i) => (
+                    <div key={s.id}>
+                      <h3>
+                        S{i + 1} · {s.name}
+                      </h3>
+                      {s.claim}
+                      <small>
+                        {s.location} · {s.limitations}
+                      </small>
+                      {a.blocks.map(
+                        (b, j) =>
+                          b.sources.includes(s.id) && (
+                            <div key={b.id}>
+                              B{j + 1} · {b.text}
+                            </div>
+                          ),
+                      )}
+                    </div>
+                  ))}
+                </section>
+              )}
+            </section>
+          </div>
+        )}
       </article>
     </div>
   );

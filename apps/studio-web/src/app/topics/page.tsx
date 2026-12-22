@@ -165,6 +165,9 @@ export default function Topics() {
             Knowee<small>AI Studio</small>
           </div>
         </header>
+        <a href="/prompts">
+          <Layers3 /> Prompty i zasady
+        </a>
         <h4>Kategorie CMS</h4>
         <input
           placeholder="Szukaj kategorii"

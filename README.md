@@ -1,6 +1,6 @@
 # Knowee AI Studio
 
-Etap 1 · lokalny warsztat do planowania polskich tematów. Studio ma własną bazę PostgreSQL. Pobiera wyłącznie katalog CMS. Zapis, edycja i archiwizacja pomysłów nigdy nie zapisują treści w CMS. Generowanie AI i import szkiców będą osobnymi etapami.
+Etap 4 · Studio przygotowuje tematy, artykuły i materiały w języku angielskim. Panel pozostaje po polsku. Studio ma własną bazę PostgreSQL. Pobiera katalog CMS i nie zapisuje w nim treści.
 
 ## Pierwsze uruchomienie na Windows
 
@@ -43,16 +43,16 @@ Czy można rozpoznać tygrysa po pręgach? | Identyfikacja osobników na zdjęci
 
 Wklej maksymalnie 20 wierszy. Sprawdź propozycje, zmień zakres, wybierz „Zapisz i porównaj”, a następnie zaakceptuj lub odrzuć pojedynczą pozycję. Odrzucone pozycje można ponownie rozpatrzyć w historii. Tylko akceptacja tworzy pomysł w Studio. Po zamknięciu generatora znajdziesz go w odpowiedniej kategorii w zakładce Pomysły.
 
-### Opcjonalne generowanie z OpenAI
+### Opcjonalne generowanie z Claude
 
-1. W katalogu Studio otwórz istniejący plik poleceniem `notepad .env`. Dodaj w nowym wierszu `OPENAI_API_KEY=tu_wstaw_klucz`. Zachowaj pozostałe zmienne. Nie wpisuj klucza w panelu, w wiadomości, w pliku publicznym ani w kodzie.
+1. W katalogu Studio otwórz istniejący plik poleceniem `notepad .env`. Dodaj w nowym wierszu `ANTHROPIC_API_KEY=tu_wstaw_klucz`. Zachowaj pozostałe zmienne. Nie wpisuj klucza w panelu, w wiadomości, w pliku publicznym ani w kodzie.
 2. Uruchom Studio ponownie. Wybierz kategorię, liczbę od 1 do 20 i opcjonalne wskazówki. Formularz pokaże model i rezerwację.
-3. Po potwierdzeniu wysyłki i kliknięciu „Uruchom generowanie” serwer wyśle do OpenAI ścieżkę kategorii, wskazówki oraz wybrane tytuły i fragmenty zakresów do 240 znaków. Dane mogą obejmować szkice, archiwum i odrzucone pozycje z różnych kategorii. Nie umieszczaj w nich danych poufnych. Używamy Responses API, store=false. Klucz CMS i identyfikatory rekordów pozostają lokalne.
+3. Po potwierdzeniu wysyłki i kliknięciu „Uruchom generowanie” serwer wyśle do Claude ścieżkę kategorii, wskazówki oraz wybrane tytuły i fragmenty zakresów do 240 znaków. Dane mogą obejmować szkice, archiwum i odrzucone pozycje z różnych kategorii. Nie umieszczaj w nich danych poufnych. Używamy Anthropic Messages API z modelem claude-sonnet-5-5. Klucz CMS i identyfikatory rekordów pozostają lokalne.
 4. Odświeżanie i ponowne otwieranie panelu nie zamawia kolejnej serii. Anulowanie rozpoczętego zadania może pozostawić opłatę. W razie nieznanego wyniku sprawdź użycie po stronie dostawcy przed ręczną próbą.
 
 Jedna seria to najwyżej jedno wywołanie, bez automatycznych dogrywek. Kolejka w PostgreSQL przechowuje rezerwację, stan wykonania, model i wersję instrukcji. Po restarcie niewysłane zadania wznawiają się. Przerwane zadanie po wygaśnięciu dwuminutowej dzierżawy otrzymuje stan UNKNOWN. Usunięcie klucza i restart wyłączają zlecanie nowych wywołań.
 
-Domyślna rezerwacja to 0,03 USD na serię i 0,30 USD na dobę UTC w Studio. Kwoty w bazie to milionowe części USD. Szacunek dla GPT-4.1 mini przyjmuje 0,40 USD za milion tokenów wejścia i 1,60 USD za milion tokenów wyjścia, bez rabatu za pamięć podręczną. Po wyniku Studio zastępuje rezerwację oszacowaniem z raportu tokenów. To lokalna kontrola zleceń, ostateczne opłaty sprawdzaj u dostawcy. Dokumentacja modelu [GPT-4.1 mini](https://developers.openai.com/api/docs/models/gpt-4.1-mini).
+Studio rezerwuje 0,15 USD na zlecenie ze wspólnego budżetu 0,30 USD na dobę UTC. Po odpowiedzi zastępuje rezerwację szacunkiem według liczby tokenów (2 USD za milion wejściowych i 10 USD za milion wyjściowych). W bazie kwoty są w milionowych częściach USD. Rezerwacja nie gwarantuje górnej granicy kosztu. Rozliczenie sprawdzaj u [dostawcy](https://platform.claude.com/docs/en/about-claude/pricing).
 
 ### Zakres porównania
 
@@ -60,7 +60,7 @@ Studio porównuje słownictwo z całym pobranym katalogiem i historią. Tożsamy
 
 ### Testy etapu 2
 
-W opisanym wyżej izolowanym środowisku testowym ustaw STUDIO_E2E=test, MOCK_STUDIO=1, OPENAI_API_KEY=fake-key i uruchom zbudowany backend z katalogu głównego przez `node -r ./tests/mock-openai.cjs apps/api/dist/main.js` z bazą knowee_ai_studio_test. Uruchom frontend, testowy CMS i `pnpm test`. Atrapa zastępuje wyłącznie żądanie do OpenAI, weryfikuje format i symuluje także timeout.
+W opisanym wyżej izolowanym środowisku testowym ustaw STUDIO_E2E=test, MOCK_STUDIO=1, ANTHROPIC_API_KEY=fake-key i uruchom zbudowany backend z katalogu głównego przez `node -r ./tests/mock-claude.cjs apps/api/dist/main.js` z bazą knowee_ai_studio_test. Uruchom frontend, testowy CMS i `pnpm test`. Atrapa zastępuje żądania do Claude i Crossref, weryfikuje format i symuluje także timeout.
 
 ## Etap 3 · Warsztat artykułu
 
@@ -84,4 +84,13 @@ Przegląd wersji i zatwierdzenie pozostają w Studio. Przesłanie do CMS oraz pu
 
 ### Testy
 
-Uruchom według procedury etapu 2 na osobnych bazach. Test warsztatu działa również bez klucza i zmiennej MOCK_STUDIO, wtedy wpisuje źródło i tekst ręcznie. Atrapa z testów symuluje wyszukiwanie Crossref oraz odpowiedzi OpenAI i pozwala sprawdzić przepływ bez kosztów.
+Uruchom według procedury etapu 2 na osobnych bazach. Test warsztatu działa również bez klucza i zmiennej MOCK_STUDIO, wtedy wpisuje źródło i tekst ręcznie. Atrapa z testów symuluje wyszukiwanie Crossref oraz odpowiedzi Claude i pozwala sprawdzić przepływ bez kosztów.
+
+## Etap 4 · Praca z materiałami
+
+W menu [Prompty i zasady](http://127.0.0.1:3100/prompts) wybierz jedną z sześciu instrukcji. Historia pokazuje ostatnie 100 zleceń Claude. Studio przechowuje treść przygotowanego żądania bez nagłówków autoryzacji w lokalnej bazie, także po błędzie połączenia. Ogranicz dostęp do komputera i kopii bazy. Tekstów już zapisanych Studio automatycznie nie tłumaczy.
+
+1. Zatwierdź wersję artykułu po kontroli dowodów. Przejdź do ciekawostek, fiszek lub pytań. Możesz pracować ręcznie bez klucza.
+2. Przy generowaniu wybierz od 1 do 10 propozycji, dla pytań również typ i trudność. Po potwierdzeniu do Claude trafią m.in. sprawdzone bloki, dowody, wcześniejsze tytuły i wskazówki. Liczba wyników może być mniejsza przy brakach w dowodach lub błędach formatu.
+3. Porównaj każdą pozycję z przywołanymi fragmentami, popraw tekst i zatwierdź osobno. Sprawdź również angielski, liczby i odpowiedzi. Samo odwołanie do bloku nie dowodzi prawdziwości. Liczby słów są zaleceniami.
+4. Edycja materiałów wymaga zapisania zmian. Historia pozwala wrócić do wcześniejszej treści. Po zmianie wersji artykułu sprawdź materiały ponownie. Eksport do CMS pozostaje odrębnym etapem.

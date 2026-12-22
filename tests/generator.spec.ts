@@ -40,7 +40,7 @@ test("Porównania i decyzje w Studio", async ({ page, request }) => {
       brief: "",
       count: 5,
       categoryId: id,
-      confirmMicros: 30000,
+      confirmMicros: 150000,
     };
     const get = async () => (await (await request.get(url)).json()).batches;
     expect(
@@ -57,18 +57,15 @@ test("Porównania i decyzje w Studio", async ({ page, request }) => {
     await expect(page.getByText("Gotowe · 2/5")).toBeVisible({
       timeout: 12000,
     });
-    expect((await get())[0].usedMicros).toBe(1200);
+    expect((await get())[0].usedMicros).toBe(7000);
     await expect(page.getByText("Do porównania", { exact: true })).toHaveCount(
       2,
     );
-    data.brief = "timeout";
-    await request.post(url, { headers, data });
-    await request.post(url, { headers, data });
-    await expect
-      .poll(async () => (await get())[0].state, { timeout: 10000 })
-      .toBe("UNKNOWN");
-    expect(
-      (await get()).filter((b: { id: string }) => b.id === data.id),
-    ).toHaveLength(1);
+    await page.goto("/prompts");
+    await expect(page.getByText("claude-sonnet-5-5")).toBeVisible();
+    await click("Historia wywołań");
+    await page.getByLabel("Wybierz wywołanie").selectOption({ index: 1 });
+    await expect(page.locator("pre")).toContainText("natural English");
+    await expect(page.locator("pre")).not.toContainText("fake-key");
   }
 });

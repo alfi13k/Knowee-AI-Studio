@@ -13,7 +13,7 @@ import {
 } from "@kai/contracts";
 import type { createDatabase } from "@kai/database";
 import { budget, atomic } from "./batches";
-import { cap, daily, model } from "./ideas";
+import { cap, daily, model } from "./prompts";
 import { prepare } from "./writing";
 
 type DB = ReturnType<typeof createDatabase>;
@@ -34,7 +34,7 @@ export class Workshop {
       omit: { content: true },
     });
     const jobs = await this.db.ideaBatch.findMany({
-      where: { topicId },
+      where: { topicId, kind: null },
       orderBy: { createdAt: "desc" },
       select: {
         id: true,
@@ -59,7 +59,7 @@ export class Workshop {
       current,
       history,
       jobs,
-      enabled: !!process.env.OPENAI_API_KEY,
+      enabled: !!process.env.ANTHROPIC_API_KEY,
       cap,
       daily,
       spent: await budget(this.db),
@@ -103,7 +103,7 @@ export class Workshop {
           throw new ConflictException(
             "Najpierw zapisz wersję dla bieżącego zakresu.",
           );
-        if (!process.env.OPENAI_API_KEY || v.confirmMicros !== cap)
+        if (!process.env.ANTHROPIC_API_KEY || v.confirmMicros !== cap)
           throw new BadRequestException("Sprawdź klucz i rezerwację.");
         const existing = await tx.ideaBatch.findUnique({ where: { id: v.id } });
         if (existing?.topicId === topicId) return { id: v.id };
@@ -134,7 +134,7 @@ export class Workshop {
             categoryId: topic.categoryId,
             label: topic.title,
             promptVersion:
-              v.action === "WRITE" ? "article-pl-1" : "outline-pl-1",
+              v.action === "WRITE" ? "article-en-1" : "outline-en-1",
             snapshotId: String(topic.revision),
             state: "QUEUED",
             requested: 1,
@@ -152,7 +152,7 @@ export class Workshop {
         action = "Przywrócono v" + v.from;
       } else if (v.action === "APPLY") {
         const job = await tx.ideaBatch.findUniqueOrThrow({
-          where: { id: v.job, topicId, state: "DONE" },
+          where: { id: v.job, topicId, kind: null, state: "DONE" },
         });
         if (
           job.baseVersion !== v.version ||

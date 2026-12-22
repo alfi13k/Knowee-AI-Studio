@@ -31,7 +31,7 @@ test("Warsztat · dowody, zatwierdzenie i odzyskanie", async ({
   request,
 }) => {
   test.skip(process.env.STUDIO_E2E !== "test");
-  test.setTimeout(55000);
+  test.setTimeout(95000);
   const headers = { "X-Studio": "studio" },
     title = "Test " + randomUUID();
   const { id: categoryId } = await (
@@ -82,16 +82,16 @@ test("Warsztat · dowody, zatwierdzenie i odzyskanie", async ({
     });
     await click("Przyjmij jako nowy szkic");
     await expect(page.getByLabel("Plan artykułu")).toHaveValue(
-      "Wprowadzenie S1",
+      "Introduction S1",
     );
     await click("Artykuł");
     await click("Generuj artykuł");
-    await expect(page.getByText("Brakuje daty.", { exact: false })).toBeVisible(
+    await expect(page.getByText("Missing date.", { exact: false })).toBeVisible(
       { timeout: 10500 },
     );
     await click("Przyjmij jako nowy szkic");
     await expect(page.getByLabel("Treść bloku 1")).toHaveValue(
-      "Akapit wygenerowany.",
+      "A tiger moves quietly.",
     );
   } else {
     page.on("dialog", (d) => d.accept());
@@ -106,6 +106,51 @@ test("Warsztat · dowody, zatwierdzenie i odzyskanie", async ({
   await click("Zatwierdź artykuł");
   await expect.poll(async () => (await read()).current.approved).toBeTruthy();
   const { current } = await read();
+  const materials = "/api/v1/topics/" + id + "/materials";
+  const getMaterials = async () => await (await request.get(materials)).json();
+  if (process.env.MOCK_STUDIO === "1") {
+    for (const name of ["Ciekawostki", "Fiszki", "Pytania i odpowiedzi"]) {
+      await click(name);
+      if (name === "Pytania i odpowiedzi")
+        await page.getByLabel("Typ pytania").selectOption("TRUE_FALSE");
+      await click("Generuj");
+      await expect(page.locator(".matRow")).toHaveCount(1, { timeout: 16000 });
+      await page.locator(".matRow").click();
+      await page
+        .getByLabel("Sprawdziłem treść, odpowiedź", { exact: false })
+        .check();
+      await click("Zatwierdź materiał");
+      await expect(page.locator(".matRow")).toContainText("Zatwierdzono");
+    }
+    const m = await getMaterials();
+    expect(
+      m.items.every((i: { revision: number }) => i.revision === 2),
+    ).toBeTruthy();
+    const r = await request.get("/api/v1/prompts/" + m.jobs[0].id);
+    const run = await r.json();
+    expect(run.requestBody.model).toBe("claude-sonnet-5-5");
+    expect(JSON.stringify(run)).not.toContain("fake-key");
+    expect(run.requestBody.system).toContain("English");
+    await click("Fiszki");
+    await page.getByPlaceholder("np. zachowanie nocą").fill("invalid");
+    await click("Generuj");
+    await expect(page.getByText("Błąd", { exact: true })).toBeVisible({
+      timeout: 15000,
+    });
+    expect((await getMaterials()).items.length).toBe(3);
+  } else {
+    await click("Fiszki");
+    await click("Dodaj ręcznie");
+    await page.getByLabel("Awers").fill("What moves quietly?");
+    await page.getByLabel("Rewers").fill("A tiger");
+    await page.getByLabel(/B1 ·/).check();
+    await page
+      .getByLabel("Sprawdziłem treść, odpowiedź", { exact: false })
+      .check();
+    await click("Zatwierdź materiał");
+    await expect(page.locator(".matRow")).toContainText("Zatwierdzono");
+  }
+
   await page.reload();
   await click("Artykuł");
   await page.getByLabel("Treść bloku 1").fill("Zmiana");
@@ -121,6 +166,10 @@ test("Warsztat · dowody, zatwierdzenie i odzyskanie", async ({
     },
   });
   expect(r.status()).toBe(409);
+  await click("Fiszki");
+  await expect(page.locator(".matRow")).toContainText(
+    "Do ponownego sprawdzenia",
+  );
   await click("Historia");
   await page.getByText(/· Zatwierdzenie ·/).click();
   await click("Przywróć jako szkic");

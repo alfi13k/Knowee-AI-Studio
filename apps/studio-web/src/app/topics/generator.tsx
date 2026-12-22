@@ -229,7 +229,7 @@ export function Generator({
                     {usd(data.daily)} z rezerwacjami
                   </small>
                   <p>
-                    Do OpenAI trafią ścieżka kategorii, wskazówki i fragmenty
+                    Do Anthropic trafią ścieżka kategorii, wskazówki i fragmenty
                     tytułów oraz zakresów z CMS i Studio, również szkiców i
                     archiwum.
                   </p>
@@ -247,7 +247,7 @@ export function Generator({
           )}
           {data && !data.enabled && (
             <p>
-              AI wyłączone. Dodaj OPENAI_API_KEY do .env Studio i uruchom je
+              AI wyłączone. Dodaj ANTHROPIC_API_KEY do .env Studio i uruchom je
               ponownie. Wklejanie działa bez klucza.
             </p>
           )}
