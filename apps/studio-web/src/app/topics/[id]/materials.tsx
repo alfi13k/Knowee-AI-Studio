@@ -220,7 +220,10 @@ export function Materials({
             <section className="sheet">
               <div className="row">
                 <h2>{sections[kind]}</h2>
-                <button disabled={!approved || busy} onClick={() => open()}>
+                <button
+                  disabled={desk.topic.shipment !== "OPEN" || !approved || busy}
+                  onClick={() => open()}
+                >
                   <Plus /> Dodaj ręcznie
                 </button>
               </div>
@@ -262,6 +265,7 @@ export function Materials({
                   className="action"
                   disabled={
                     !data ||
+                    desk.topic.shipment !== "OPEN" ||
                     !approved ||
                     busy ||
                     !!running ||
@@ -342,7 +346,11 @@ export function Materials({
           </section>
         ) : (
           <section className="sheet">
-            <fieldset disabled={!approved || archive || busy}>
+            <fieldset
+              disabled={
+                desk.topic.shipment !== "OPEN" || !approved || archive || busy
+              }
+            >
               <h3>{active ? "Edycja" : "Nowa pozycja"} · EN</h3>
               {kind === "questions" &&
                 controls(
@@ -477,7 +485,12 @@ export function Materials({
                   {active.versions.map((v) => (
                     <button
                       key={v.revision}
-                      disabled={busy || archive || !approved}
+                      disabled={
+                        desk.topic.shipment !== "OPEN" ||
+                        busy ||
+                        archive ||
+                        !approved
+                      }
                       onClick={() => {
                         if (leave()) change(v.content);
                       }}
@@ -487,7 +500,9 @@ export function Materials({
                   ))}
                 </details>
                 <button
-                  disabled={!approved || busy || dirty}
+                  disabled={
+                    desk.topic.shipment !== "OPEN" || !approved || busy || dirty
+                  }
                   onClick={() => run(archive ? "RESTORE" : "ARCHIVE")}
                 >
                   {archive ? "Przywróć" : "Archiwizuj"}

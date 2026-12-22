@@ -1,6 +1,6 @@
 # Knowee AI Studio
 
-Etap 4 · Studio przygotowuje tematy, artykuły i materiały w języku angielskim. Panel pozostaje po polsku. Studio ma własną bazę PostgreSQL. Pobiera katalog CMS i nie zapisuje w nim treści.
+Etap 5 · Studio tworzy angielskie materiały, przygotowuje tłumaczenia i po zatwierdzeniu wysyła szkic do CMS. Panel pozostaje po polsku.
 
 ## Pierwsze uruchomienie na Windows
 
@@ -88,9 +88,21 @@ Uruchom według procedury etapu 2 na osobnych bazach. Test warsztatu działa ró
 
 ## Etap 4 · Praca z materiałami
 
-W menu [Prompty i zasady](http://127.0.0.1:3100/prompts) wybierz jedną z sześciu instrukcji. Historia pokazuje ostatnie 100 zleceń Claude. Studio przechowuje treść przygotowanego żądania bez nagłówków autoryzacji w lokalnej bazie, także po błędzie połączenia. Ogranicz dostęp do komputera i kopii bazy. Tekstów już zapisanych Studio automatycznie nie tłumaczy.
+W menu [Prompty i zasady](http://127.0.0.1:3100/prompts) wybierz jedną z siedmiu instrukcji. Historia pokazuje ostatnie 100 zleceń Claude. Studio przechowuje treść przygotowanego żądania bez nagłówków autoryzacji w lokalnej bazie, także po błędzie połączenia. Ogranicz dostęp do komputera i kopii bazy. Tekstów już zapisanych Studio automatycznie nie tłumaczy.
 
 1. Zatwierdź wersję artykułu po kontroli dowodów. Przejdź do ciekawostek, fiszek lub pytań. Możesz pracować ręcznie bez klucza.
 2. Przy generowaniu wybierz od 1 do 10 propozycji, dla pytań również typ i trudność. Po potwierdzeniu do Claude trafią m.in. sprawdzone bloki, dowody, wcześniejsze tytuły i wskazówki. Liczba wyników może być mniejsza przy brakach w dowodach lub błędach formatu.
 3. Porównaj każdą pozycję z przywołanymi fragmentami, popraw tekst i zatwierdź osobno. Sprawdź również angielski, liczby i odpowiedzi. Samo odwołanie do bloku nie dowodzi prawdziwości. Liczby słów są zaleceniami.
 4. Edycja materiałów wymaga zapisania zmian. Historia pozwala wrócić do wcześniejszej treści. Po zmianie wersji artykułu sprawdź materiały ponownie. Eksport do CMS pozostaje odrębnym etapem.
+
+## Etap 5 · Tłumaczenia i eksport szkicu
+
+Zatrzymaj oba procesy. Zaktualizuj CMS do gałęzi `feature/studio-draft-import`, a Studio do `feature/translations-export`. W Studio uruchom raz `pnpm pair`. Skrypt dopisze osobny AI_STUDIO_WRITE_KEY w obu plikach .env. Zachowuje klucz odczytu i konfigurację Claude. W razie rozbieżności kluczy przerwie pracę. Nie umieszczaj kluczy w repozytorium. Wykonaj kopie obu baz i uruchom `pnpm start` najpierw w CMS, potem w Studio. Obie aplikacje stosują migracje przy uruchomieniu.
+
+1. Zapisz angielski oryginał. W Artykule, Ciekawostkach, Fiszkach lub Pytaniach wybierz „Dodaj język”. Lista jest wspólna dla tematu. Każda pozycja ma własną wersję tekstu i zatwierdzenie.
+2. Wybierz pozycję. Wpisz tłumaczenie ręcznie lub użyj „Tłumacz z angielskiego”. Jedno zlecenie obejmuje jedną pozycję w jednym języku. Do Claude trafiają angielskie pola z identyfikatorami, typ i język docelowy. Obowiązuje ten sam budżet co przy generowaniu. Przy bardzo dużych tekstach skorzystaj z edycji ręcznej.
+3. Kliknij „Wczytaj propozycję AI”. Porównaj obie kolumny. Sprawdź liczby, nazwy własne, odpowiedzi i wzory zagadek. Zapisz szkic lub potwierdź zgodność i zatwierdź przekład. Edycja ręczna oznacza redakcję człowieka. Zmiana wersji źródłowej wymaga ponownego sprawdzenia.
+4. W zakładce Eksport usuń braki. CMS przechowuje polski jako język podstawowy. Wymaga to zatwierdzenia angielskiego artykułu i wszystkich aktywnych materiałów oraz ich aktualnych wersji PL. Nie ma minimalnej liczby materiałów. Pozostałe języki trafiają do szkicu tylko dla zatwierdzonych pozycji. Przed wysyłką przejrzyj listę pominiętych tłumaczeń. Nazwą tematu CMS będzie tytuł artykułu. Zakres pomysłu, konspekt i notatki dowodowe pozostają w Studio. CMS otrzymuje linki źródłowe, a opisy proponowanych zdjęć zostają w zapisie importu. Zdjęcia dobiera redaktor.
+5. „Zatwierdź pakiet” blokuje edycję i zapisuje identyfikator oraz skrót wersji. Do momentu wysłania możesz cofnąć zatwierdzenie. „Eksportuj do CMS” tworzy szkic. W razie utraty potwierdzenia ponów eksport bez generowania treści. Po potwierdzeniu ukończony temat pozostaje do odczytu z linkiem do CMS. Dalsza edycja odbywa się w CMS. Włącz język w module Tłumaczenia CMS, aby otworzyć jego zapisane wersje. Import nie zmienia ustawień języków ani nie publikuje treści.
+
+Test integracyjny tests/local.spec.ts wymaga wspólnego AI_STUDIO_WRITE_KEY różnego od AI_STUDIO_READ_KEY na dwóch serwerach testowych. Atrapa symuluje utratę pierwszego potwierdzenia po zapisie w CMS. Używaj tylko odrębnych baz testowych.

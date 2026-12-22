@@ -1,3 +1,4 @@
+import { Delivery } from "./delivery";
 import { Materials } from "./materials";
 import { registry } from "./prompts";
 import { Workshop } from "./workshop";
@@ -33,6 +34,18 @@ function guard(key: string) {
 }
 @Controller()
 class Studio {
+  private delivery = new Delivery(db);
+  @Get("topics/:id/local") local(@Param("id") id: string) {
+    return this.delivery.read(this.uuid(id));
+  }
+  @Post("topics/:id/local") changeLocal(
+    @Param("id") id: string,
+    @Headers("x-studio") k: string,
+    @Body() body: unknown,
+  ) {
+    guard(k);
+    return this.delivery.run(this.uuid(id), body);
+  }
   private materials = new Materials(db);
   @Get("prompts") async prompts() {
     return {
@@ -267,7 +280,7 @@ class Studio {
         };
         const row = id
           ? await tx.studioTopic.update({
-              where: { id, revision },
+              where: { id, revision, shipment: "OPEN" },
               data: { ...fields, revision: { increment: 1 } },
             })
           : await tx.studioTopic.create({ data: fields });

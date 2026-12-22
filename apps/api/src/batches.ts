@@ -1,3 +1,4 @@
+import { translate } from "./language";
 import { write } from "./writing";
 import { article } from "@kai/contracts";
 import { BadRequestException, ConflictException } from "@nestjs/common";
@@ -209,6 +210,15 @@ export class Batches {
               },
             },
           });
+          if (job.kind === "translate") {
+            const result = await translate(
+              job.input,
+              AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+              record,
+            );
+            await b.update({ where, data: result });
+            return;
+          }
           if (job.kind) {
             const result = await derive(
               job,
