@@ -91,3 +91,60 @@ export function verify(data: Catalog) {
     throw Error("Niepełna lista");
   return data;
 }
+
+export const idea = z
+  .object({ title: form.shape.title, scope: form.shape.scope })
+  .refine((t) => !!normalized(t.title) && !!normalized(t.scope));
+export const series = z.object({
+  id: z.uuid(),
+  categoryId: z.uuid(),
+  brief: z.string().trim().max(500),
+  count: z.int().min(1).max(20),
+  manual: z.array(idea).min(1).max(20).optional(),
+  confirmMicros: z.int().optional(),
+});
+export const decision = idea.and(
+  z.object({
+    revision: z.int().positive(),
+    action: z.enum(["EDIT", "REJECT", "ACCEPT", "REOPEN"]),
+    reason: z.string().trim().max(500),
+    signature: z.string(),
+  }),
+);
+export type Idea = z.infer<typeof idea>;
+export type Candidate = Idea & {
+  key: string;
+  origin: string;
+  categoryId: string | null;
+};
+export type Match = Candidate & { why: string; exact: boolean };
+export type Suggestion = Idea & {
+  id: string;
+  revision: number;
+  status: string;
+  topicId: string | null;
+  matches: Match[];
+  signature: string;
+};
+export type Batch = {
+  id: string;
+  label: string;
+  categoryId: string;
+  brief: string;
+  requested: number;
+  state: string;
+  note: string;
+  model: string;
+  createdAt: string;
+  reservedMicros: number;
+  usedMicros: number | null;
+  proposals: Suggestion[];
+};
+export type Dashboard = {
+  enabled: boolean;
+  model: string;
+  cap: number;
+  daily: number;
+  spent: number;
+  batches: Batch[];
+};
