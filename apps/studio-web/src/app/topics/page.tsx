@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { type Draft, type State, path, normalized } from "@kai/contracts";
-async function api<T>(url: string, method = "GET", body?: Draft): Promise<T> {
+async function api<T>(url: string, method = "GET", body?: unknown): Promise<T> {
   const r = await fetch("/api/v1/" + url, {
     method,
     headers: { "X-Studio": "studio", "Content-Type": "application/json" },
@@ -40,6 +40,9 @@ export default function Topics() {
     [rows, list] = useState<
       (Draft & {
         cmsId?: string;
+        deletedAt?: string;
+        articleTitle?: string;
+        preview?: string;
         shipment?: string;
         articles?: { approved: boolean; topicRevision: number }[];
       })[]
@@ -98,11 +101,20 @@ export default function Topics() {
     categoryId: string | null;
     title: string;
     scope: string;
+    articleTitle?: string;
+    preview?: string;
   }) =>
     branch(t.categoryId) &&
-    (t.title + " " + t.scope).toLowerCase().includes(q.toLowerCase());
+    [t.title, t.scope, t.articleTitle, t.preview]
+      .join(" ")
+      .toLowerCase()
+      .includes(q.toLowerCase());
   const ideas = rows.filter(
-    (t) => matches(t) && t.archived === (mode === "archive"),
+    (t) =>
+      matches(t) &&
+      (mode === "trash"
+        ? !!t.deletedAt
+        : !t.deletedAt && t.archived === (mode === "archive")),
   );
   const cms = remote.filter(matches);
   function treeNodes(parent: string | null, depth = 0): React.ReactNode {
@@ -137,7 +149,7 @@ export default function Topics() {
         d.id ? "PATCH" : "POST",
         d,
       );
-      list((prev) => [saved, ...prev.filter((t) => t.id !== saved.id)]);
+      await load();
       view(saved.archived ? "archive" : "active");
       pick(saved.categoryId);
       search("");
@@ -169,6 +181,7 @@ export default function Topics() {
             Knowee<small>AI Studio</small>
           </div>
         </header>
+        <a href="/costs">Centrum kosztów</a>
         <a href="/prompts">
           <Layers3 /> Prompty i zasady
         </a>
@@ -256,7 +269,11 @@ export default function Topics() {
               onClick={() => view("active")}
             >
               <Lightbulb />
-              Pomysły · {rows.filter((r) => matches(r) && !r.archived).length}
+              Pomysły ·{" "}
+              {
+                rows.filter((r) => matches(r) && !r.deletedAt && !r.archived)
+                  .length
+              }
             </button>
             <button aria-pressed={mode === "cms"} onClick={() => view("cms")}>
               Istniejące w CMS · {cms.length}
@@ -266,7 +283,17 @@ export default function Topics() {
               onClick={() => view("archive")}
             >
               <Archive />
-              Archiwum · {rows.filter((r) => matches(r) && r.archived).length}
+              Archiwum ·{" "}
+              {
+                rows.filter((r) => matches(r) && !r.deletedAt && r.archived)
+                  .length
+              }
+            </button>
+            <button
+              aria-pressed={mode === "trash"}
+              onClick={() => view("trash")}
+            >
+              Kosz · {rows.filter((r) => r.deletedAt && matches(r)).length}
             </button>
           </div>
           <section className="panel">
@@ -317,7 +344,7 @@ export default function Topics() {
                             "Brak kategorii · " + t.lastPath}
                         </small>
                         <strong>{t.title}</strong>
-                        {t.scope}
+                        <div className="excerpt">{t.preview || t.scope}</div>
                       </div>
                       <span>
                         {t.cmsId
@@ -337,12 +364,42 @@ export default function Topics() {
                         Otwórz w CMS
                       </a>
                     ) : (
-                      <button
-                        disabled={t.shipment !== "OPEN"}
-                        onClick={() => open(t)}
-                      >
-                        Edytuj pomysł
-                      </button>
+                      <>
+                        {!t.deletedAt && (
+                          <button
+                            disabled={t.shipment !== "OPEN"}
+                            onClick={() => open(t)}
+                          >
+                            Edytuj pomysł
+                          </button>
+                        )}
+                        <button
+                          disabled={busy || t.shipment !== "OPEN"}
+                          style={{ color: "#a12e46" }}
+                          onClick={async () => {
+                            if (
+                              !t.deletedAt &&
+                              !confirm(
+                                "Przenieść „" +
+                                  t.title +
+                                  "” do kosza wraz z materiałami? Możesz je przywrócić.",
+                              )
+                            )
+                              return;
+                            try {
+                              await api("topics/" + t.id + "/trash", "POST", {
+                                restore: !!t.deletedAt,
+                                revision: t.revision,
+                              });
+                              await load();
+                            } catch (e) {
+                              warn((e as Error).message);
+                            }
+                          }}
+                        >
+                          {t.deletedAt ? "Przywróć" : "Usuń"}
+                        </button>
+                      </>
                     )}
                   </div>
                 ))}

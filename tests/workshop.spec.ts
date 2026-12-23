@@ -128,7 +128,7 @@ test("Warsztat · dowody, zatwierdzenie i odzyskanie", async ({
     ).toBeTruthy();
     const r = await request.get("/api/v1/prompts/" + m.jobs[0].id);
     const run = await r.json();
-    expect(run.requestBody.model).toBe("claude-sonnet-5-5");
+    expect(run.requestBody.model).toBe("claude-sonnet-5-6");
     expect(JSON.stringify(run)).not.toContain("fake-key");
     expect(run.requestBody.system).toContain("English");
     await click("Fiszki");

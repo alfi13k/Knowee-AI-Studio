@@ -66,7 +66,7 @@ async function collect(tx: Tx, topicId: string) {
     select: { id: true, input: true, result: true, state: true, note: true },
   });
   const pending = await tx.ideaBatch.count({
-    where: { topicId, state: { in: ["RUNNING", "QUEUED"] } },
+    where: { topicId, state: { in: ["RUNNING", "QUEUED", "PLANNED"] } },
   });
   const catalog = (await tx.catalog.findUnique({ where: { id: "active" } }))
     ?.data as Catalog | undefined;
@@ -96,7 +96,7 @@ async function collect(tx: Tx, topicId: string) {
     : [];
   if (!a || !items[0]?.approved)
     issues.push("Zatwierdź aktualną wersję artykułu.");
-  if (t.archived) issues.push("Przywróć temat z archiwum.");
+  if (t.deletedAt || t.archived) issues.push("Przywróć temat z archiwum.");
   if (pending) issues.push("Poczekaj na zakończenie zleceń AI.");
   if (
     !catalog?.categories.some((c) => c.id === t.categoryId && c.isActive) ||
@@ -199,6 +199,204 @@ async function collect(tx: Tx, topicId: string) {
 }
 export class Delivery {
   constructor(private db: ReturnType<typeof createDatabase>) {}
+  async tools(id: string) {
+    return atomic(this.db, async (tx) => {
+      const { panel, t } = await collect(tx, id);
+      const catalog = (
+        await tx.catalog.findUniqueOrThrow({ where: { id: "active" } })
+      ).data as Catalog;
+      const logs = await tx.ideaBatch.findMany({
+        where: { topicId: id, kind: { in: ["tags", "review", "translate"] } },
+        orderBy: { createdAt: "desc" },
+        select: {
+          kind: true,
+          state: true,
+          note: true,
+          label: true,
+          input: true,
+          result: true,
+          createdAt: true,
+        },
+      });
+      const jobs = logs.map((j) => {
+        const x = j.input as {
+          bulk?: boolean;
+          locale?: string;
+          item?: string;
+          revision?: number;
+          source?: string;
+        };
+        return {
+          ...j,
+          input: undefined,
+          bulk: x.bulk,
+          locale: x.locale,
+          item: x.item,
+          source: x.source,
+          revision: x.revision,
+          result: j.kind === "review" ? j.result : null,
+        };
+      });
+      return {
+        items: panel.items,
+        versions: panel.versions,
+        jobs,
+        locales: t.locales,
+        ideas: t.tagIdeas,
+        tags: catalog.tags,
+        names: catalog.tags
+          .filter((x) => t.tagIds.includes(x.id))
+          .map((x) => x.name),
+        spent: panel.spent,
+      };
+    });
+  }
+  async plan(topicId: string, raw: unknown) {
+    const result = z
+      .object({
+        action: z.enum(["review", "bulk", "tags", "stop"]),
+        locales: z.array(lang).max(15).default([]),
+        item: z.uuid().optional(),
+        locale: z.union([lang, z.literal("en")]).default("en"),
+        version: z.int(),
+        count: z.int().nonnegative(),
+        confirmMicros: z.int(),
+      })
+      .safeParse(raw);
+    if (!result.success)
+      throw new BadRequestException("Sprawdź zakres zlecenia.");
+    const v = result.data;
+    return atomic(this.db, async (tx) => {
+      const { t, a, panel: p } = await collect(tx, topicId);
+      if (v.action === "stop")
+        return tx.ideaBatch.updateMany({
+          where: { topicId, state: "PLANNED" },
+          data: { state: "CANCELLED", usedMicros: 0, note: "Zatrzymano serię" },
+        });
+      if (
+        !a ||
+        t.deletedAt ||
+        t.archived ||
+        t.shipment !== "OPEN" ||
+        t.articles[0].version !== v.version
+      )
+        throw new ConflictException(
+          "Odśwież warsztat i sprawdź wersję artykułu.",
+        );
+      if (
+        !process.env.ANTHROPIC_API_KEY ||
+        v.confirmMicros !== cap ||
+        p.spent + cap > daily
+      )
+        throw new BadRequestException("Sprawdź klucz i dzienny budżet.");
+      if (
+        await tx.ideaBatch.count({
+          where: { topicId, state: { in: ["RUNNING", "QUEUED", "PLANNED"] } },
+        })
+      )
+        throw new ConflictException("Poczekaj na zakończenie zadań.");
+      const common = {
+        categoryId: t.categoryId,
+        topicId,
+        model,
+        brief: "",
+        requested: 1,
+        baseVersion: v.version,
+        snapshotId: String(t.revision),
+      };
+      const jobs: Prisma.IdeaBatchCreateManyInput[] = [];
+      const add = (
+        kind: "review" | "translate" | "tags",
+        label: string,
+        data: object,
+      ) => {
+        if (Buffer.byteLength(JSON.stringify(JSON.stringify(data))) > 29500)
+          throw new BadRequestException("Zbyt długi materiał · " + label);
+        jobs.push({
+          ...common,
+          id: randomUUID(),
+          label,
+          kind,
+          promptVersion: version(kind),
+          input: JSON.parse(JSON.stringify(data)),
+          state: jobs.length ? "PLANNED" : "QUEUED",
+          reservedMicros: jobs.length ? 0 : cap,
+        });
+      };
+      if (v.action === "bulk") {
+        const locales = [...new Set(v.locales)];
+        for (const locale of locales)
+          for (const u of p.items) {
+            const m = t.materials.find((x) => x.id === u.id);
+            const old = p.versions.find(
+              (x) => x.item === u.id && x.locale === locale,
+            );
+            if (old || !u.fields.title) continue;
+            add("translate", locale + " · " + u.title, {
+              bulk: true,
+              item: u.id,
+              locale,
+              revision: 0,
+              source: u.source,
+              fields: u.fields,
+              kind: u.kind,
+              type: m ? material.parse(m.content).type : "article",
+            });
+          }
+        if (!jobs.length || jobs.length !== v.count)
+          throw new ConflictException(
+            "Sprawdź liczbę brakujących tłumaczeń. Odśwież panel.",
+          );
+        await tx.studioTopic.update({
+          where: { id: topicId },
+          data: { locales: [...new Set([...t.locales, ...locales])] },
+        });
+      } else if (v.action === "tags") {
+        const catalog = (
+          await tx.catalog.findUniqueOrThrow({ where: { id: "active" } })
+        ).data as Catalog;
+        add("tags", t.title, {
+          title: a.title,
+          category: t.lastPath,
+          article: a.blocks
+            .map((b) => b.text)
+            .join(" ")
+            .slice(0, 10000),
+          catalog: catalog.tags.map((t) => t.name).slice(0, 350),
+        });
+      } else {
+        const u = p.items.find((x) => x.id === v.item);
+        const old = p.versions.find(
+          (x) => x.item === v.item && x.locale === v.locale,
+        );
+        if (!u || (v.locale !== "en" && (!old || old.source !== u.source)))
+          throw new ConflictException("Wybierz aktualny zapisany przekład.");
+        const m = t.materials.find((x) => x.id === u.id);
+        const content = m ? material.parse(m.content) : undefined;
+        add("review", v.locale + " · " + u.title, {
+          item: u.id,
+          source: u.source,
+          locale: v.locale,
+          revision: old?.revision ?? 0,
+          original: u.fields,
+          translation: old?.fields,
+          material: content,
+          blocks: a.blocks
+            .filter((b) => !content || content.refs.includes(b.id))
+            .map((b) => ({ id: b.id, refs: b.sources })),
+          notes: a.sources
+            .filter(ready)
+            .map(({ id, claim, location, limitations }) => ({
+              id,
+              claim,
+              location,
+              limitations,
+            })),
+        });
+      }
+      return tx.ideaBatch.createMany({ data: jobs });
+    });
+  }
   async read(id: string) {
     return atomic(this.db, async (tx) => (await collect(tx, id)).panel);
   }
@@ -245,7 +443,7 @@ export class Delivery {
         await update("SENDING", t.exportId, p.hash);
         return { ...packet, exportId: t.exportId };
       }
-      if (t.archived || t.shipment !== "OPEN")
+      if (t.deletedAt || t.archived || t.shipment !== "OPEN")
         throw new ConflictException("Temat jest tylko do odczytu.");
       if (v.action === "ADD") {
         if (!t.locales.includes(v.locale))
@@ -275,7 +473,9 @@ export class Delivery {
         if (await tx.ideaBatch.findUnique({ where: { id: v.id } })) return;
         if (!process.env.ANTHROPIC_API_KEY || p.spent + cap > daily)
           throw new BadRequestException("Sprawdź klucz i dostępny budżet.");
-        if (p.jobs.some((j) => ["QUEUED", "RUNNING"].includes(j.state)))
+        if (
+          p.jobs.some((j) => ["QUEUED", "RUNNING", "PLANNED"].includes(j.state))
+        )
           throw new ConflictException("Poczekaj na poprzednie tłumaczenie.");
         const data = {
           ...input.parse(v),

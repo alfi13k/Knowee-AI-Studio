@@ -72,3 +72,30 @@ test("13 typów pytań · odpowiedzi i odwołania do dowodów", () => {
   }
   expect(styleWarnings("In today’s world we delve into…")).toHaveLength(2);
 });
+
+import { repeated } from "../apps/api/src/unique";
+test("Powtórki w jednej sekcji i różne pytania o to samo zwierzę", () => {
+  const x = {
+    ...empty(),
+    title: "A tiger hides",
+    body: "The tiger hides in long grass to approach its prey.",
+    refs: [randomUUID()],
+  };
+  expect(
+    repeated("facts", x, {
+      ...x,
+      title: "Another title",
+      body: "A tiger hides in long grass to approach its prey!",
+    }),
+  ).toBeTruthy();
+  expect(
+    repeated("questions", x, { ...x, title: "A TIGER HIDES?" }),
+  ).toBeTruthy();
+  expect(
+    repeated(
+      "cards",
+      { ...x, body: "Tiger" },
+      { ...x, title: "Which animal swims?", body: "Tiger" },
+    ),
+  ).toBeFalsy();
+});

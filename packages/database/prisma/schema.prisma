@@ -18,6 +18,8 @@ model Catalog {
 }
 
 model StudioTopic {
+  deletedAt DateTime?
+  tagIdeas String[] @default([])
   locales String[] @default([])
   shipment String @default("OPEN")
   exportId String? @db.Uuid

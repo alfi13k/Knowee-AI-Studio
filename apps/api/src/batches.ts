@@ -1,3 +1,6 @@
+import { assess, matchTags } from "./editor";
+import { material } from "@kai/contracts";
+import { repeated } from "./unique";
 import { translate } from "./language";
 import { write } from "./writing";
 import { article } from "@kai/contracts";
@@ -167,11 +170,43 @@ export class Batches {
         where: { state: "QUEUED" },
         orderBy: { createdAt: "asc" },
       });
-      if (!job) return;
+      if (!job) {
+        if (!(await b.findFirst({ where: { state: "PLANNED" } }))) return;
+        await atomic(this.db, async (tx) => {
+          const planned = await tx.ideaBatch.findFirst({
+            where: { state: "PLANNED" },
+            orderBy: { createdAt: "asc" },
+          });
+          if (!planned) return;
+          const today = new Date();
+          today.setUTCHours(0, 0, 0, 0);
+          if (
+            planned.createdAt < today ||
+            (await budget(tx)) + cap > daily ||
+            planned.model !== model ||
+            !process.env.ANTHROPIC_API_KEY
+          ) {
+            await tx.ideaBatch.updateMany({
+              where: { state: "PLANNED", topicId: planned.topicId },
+              data: {
+                state: "CANCELLED",
+                usedMicros: 0,
+                note: "Seria zatrzymana. Sprawdź dzienny budżet i uruchom brakujące pozycje ponownie.",
+              },
+            });
+            return;
+          }
+          await tx.ideaBatch.update({
+            where: { id: planned.id, state: "PLANNED" },
+            data: { state: "QUEUED", reservedMicros: cap },
+          });
+        });
+        return;
+      }
       const data = await catalog(this.db);
       if (
         job.model !== model ||
-        !job.promptVersion.endsWith("-en-1") ||
+        !/-en-[12]$/.test(job.promptVersion) ||
         !process.env.ANTHROPIC_API_KEY ||
         (!job.topicId && job.snapshotId !== data.snapshotId)
       ) {
@@ -210,13 +245,85 @@ export class Batches {
               },
             },
           });
+          if (job.kind === "tags" || job.kind === "review") {
+            const result = await assess(
+              job.kind,
+              job.input,
+              AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
+              record,
+            );
+            await atomic(this.db, async (tx) => {
+              if (job.kind === "tags" && result.result?.tags) {
+                const topic = await tx.studioTopic.findUniqueOrThrow({
+                  where: { id: job.topicId! },
+                  include: {
+                    articles: { orderBy: { version: "desc" }, take: 1 },
+                  },
+                });
+                if (
+                  topic.articles[0]?.version === job.baseVersion &&
+                  String(topic.revision) === job.snapshotId &&
+                  topic.shipment === "OPEN" &&
+                  !topic.archived &&
+                  !topic.deletedAt
+                )
+                  await matchTags(
+                    tx,
+                    topic.id,
+                    result.result.tags,
+                    topic.tagIds,
+                  );
+                else result.note = "Zmiana oryginału. Nie przypisano tagów.";
+              }
+              await tx.ideaBatch.update({ where, data: result });
+            });
+            return;
+          }
           if (job.kind === "translate") {
+            const data = job.input as {
+              bulk?: boolean;
+              item: string;
+              source: string;
+              locale: string;
+            };
+            if (data.bulk && !(await bulkCurrent(this.db, job.topicId, data))) {
+              await b.update({
+                where,
+                data: {
+                  state: "CANCELLED",
+                  note: "Zmiana źródła lub istniejący przekład.",
+                  usedMicros: 0,
+                },
+              });
+              return;
+            }
             const result = await translate(
               job.input,
               AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
               record,
             );
-            await b.update({ where, data: result });
+            await atomic(this.db, async (tx) => {
+              if (
+                data.bulk &&
+                result.result &&
+                (await bulkCurrent(tx, job.topicId!, data))
+              ) {
+                await tx.localText.create({
+                  data: {
+                    topicId: job.topicId!,
+                    item: data.item,
+                    locale: data.locale,
+                    fields: result.result,
+                    source: data.source,
+                    origin: "AI",
+                    approved: false,
+                    revision: 1,
+                  },
+                });
+                result.note = "Zapisano szkic AI";
+              }
+              await tx.ideaBatch.update({ where, data: result });
+            });
             return;
           }
           if (job.kind) {
@@ -226,30 +333,54 @@ export class Batches {
               AbortSignal.any([controller.signal, AbortSignal.timeout(90000)]),
               record,
             );
-            const { items, ...receipt } = result;
-            await b.update({
-              where,
-              data: {
-                ...receipt,
-                materials: {
-                  create: items.map((content) => ({
+            const { items: batch, ...receipt } = result;
+            await atomic(this.db, async (tx) => {
+              const seen = (
+                await tx.material.findMany({
+                  where: {
                     topicId: job.topicId!,
                     kind: job.kind!,
-                    baseVersion: job.baseVersion!,
-                    content,
-                    state: "DRAFT",
-                    versions: {
-                      create: {
-                        revision: 1,
-                        baseVersion: job.baseVersion!,
-                        content,
-                        state: "DRAFT",
-                        action: "AI",
+                    state: { not: "ARCHIVED" },
+                  },
+                })
+              ).map((x) => material.parse(x.content));
+              const items = batch.filter((c) => {
+                if (seen.some((s) => repeated(job.kind!, s, c))) return false;
+                seen.push(c);
+                return true;
+              });
+              const omitted = batch.length - items.length;
+              if (omitted)
+                receipt.note =
+                  items.length +
+                  " / " +
+                  job.requested +
+                  " · Pominięte powtórki: " +
+                  omitted;
+              await tx.ideaBatch.update({
+                where,
+                data: {
+                  ...receipt,
+                  materials: {
+                    create: items.map((content) => ({
+                      topicId: job.topicId!,
+                      kind: job.kind!,
+                      baseVersion: job.baseVersion!,
+                      content,
+                      state: "DRAFT",
+                      versions: {
+                        create: {
+                          revision: 1,
+                          baseVersion: job.baseVersion!,
+                          content,
+                          state: "DRAFT",
+                          action: "AI",
+                        },
                       },
-                    },
-                  })),
+                    })),
+                  },
                 },
-              },
+              });
             });
             return;
           }
@@ -385,4 +516,28 @@ export class Batches {
       });
     });
   }
+}
+
+async function bulkCurrent(
+  tx: Prisma.TransactionClient,
+  topicId: string,
+  data: { item: string; locale: string; source: string },
+) {
+  const a = await tx.articleVersion.findFirst({
+    where: { topicId },
+    orderBy: { version: "desc" },
+  });
+  const m =
+    topicId !== data.item
+      ? await tx.material.findFirst({
+          where: { topicId, id: data.item, state: { not: "ARCHIVED" } },
+        })
+      : null;
+  return (
+    !!a &&
+    data.source === (m ? a.version + "." + m.revision : String(a.version)) &&
+    !(await tx.localText.count({
+      where: { topicId, item: data.item, locale: data.locale },
+    }))
+  );
 }

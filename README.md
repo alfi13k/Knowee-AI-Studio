@@ -1,6 +1,6 @@
 # Knowee AI Studio
 
-Etap 5 · Studio tworzy angielskie materiały, przygotowuje tłumaczenia i po zatwierdzeniu wysyła szkic do CMS. Panel pozostaje po polsku.
+Etap 6 · Studio tworzy angielskie materiały, przygotowuje tłumaczenia i po zatwierdzeniu wysyła szkic do CMS. Panel pozostaje po polsku.
 
 ## Pierwsze uruchomienie na Windows
 
@@ -47,7 +47,7 @@ Wklej maksymalnie 20 wierszy. Sprawdź propozycje, zmień zakres, wybierz „Zap
 
 1. W katalogu Studio otwórz istniejący plik poleceniem `notepad .env`. Dodaj w nowym wierszu `ANTHROPIC_API_KEY=tu_wstaw_klucz`. Zachowaj pozostałe zmienne. Nie wpisuj klucza w panelu, w wiadomości, w pliku publicznym ani w kodzie.
 2. Uruchom Studio ponownie. Wybierz kategorię, liczbę od 1 do 20 i opcjonalne wskazówki. Formularz pokaże model i rezerwację.
-3. Po potwierdzeniu wysyłki i kliknięciu „Uruchom generowanie” serwer wyśle do Claude ścieżkę kategorii, wskazówki oraz wybrane tytuły i fragmenty zakresów do 240 znaków. Dane mogą obejmować szkice, archiwum i odrzucone pozycje z różnych kategorii. Nie umieszczaj w nich danych poufnych. Używamy Anthropic Messages API z modelem claude-sonnet-5-5. Klucz CMS i identyfikatory rekordów pozostają lokalne.
+3. Po potwierdzeniu wysyłki i kliknięciu „Uruchom generowanie” serwer wyśle do Claude ścieżkę kategorii, wskazówki oraz wybrane tytuły i fragmenty zakresów do 240 znaków. Dane mogą obejmować szkice, archiwum i odrzucone pozycje z różnych kategorii. Nie umieszczaj w nich danych poufnych. Używamy Anthropic Messages API z modelem claude-sonnet-5-6. Klucz CMS i identyfikatory rekordów pozostają lokalne.
 4. Odświeżanie i ponowne otwieranie panelu nie zamawia kolejnej serii. Anulowanie rozpoczętego zadania może pozostawić opłatę. W razie nieznanego wyniku sprawdź użycie po stronie dostawcy przed ręczną próbą.
 
 Jedna seria to najwyżej jedno wywołanie, bez automatycznych dogrywek. Kolejka w PostgreSQL przechowuje rezerwację, stan wykonania, model i wersję instrukcji. Po restarcie niewysłane zadania wznawiają się. Przerwane zadanie po wygaśnięciu dwuminutowej dzierżawy otrzymuje stan UNKNOWN. Usunięcie klucza i restart wyłączają zlecanie nowych wywołań.
@@ -88,10 +88,10 @@ Uruchom według procedury etapu 2 na osobnych bazach. Test warsztatu działa ró
 
 ## Etap 4 · Praca z materiałami
 
-W menu [Prompty i zasady](http://127.0.0.1:3100/prompts) wybierz jedną z siedmiu instrukcji. Historia pokazuje ostatnie 100 zleceń Claude. Studio przechowuje treść przygotowanego żądania bez nagłówków autoryzacji w lokalnej bazie, także po błędzie połączenia. Ogranicz dostęp do komputera i kopii bazy. Tekstów już zapisanych Studio automatycznie nie tłumaczy.
+W menu [Prompty i zasady](http://127.0.0.1:3100/prompts) wybierz jedną z dziewięciu instrukcji. Historia pokazuje ostatnie 100 zleceń Claude. Studio przechowuje treść przygotowanego żądania bez nagłówków autoryzacji w lokalnej bazie, także po błędzie połączenia. Ogranicz dostęp do komputera i kopii bazy. Tekstów już zapisanych Studio automatycznie nie tłumaczy.
 
 1. Zatwierdź wersję artykułu po kontroli dowodów. Przejdź do ciekawostek, fiszek lub pytań. Możesz pracować ręcznie bez klucza.
-2. Przy generowaniu wybierz od 1 do 10 propozycji, dla pytań również typ i trudność. Po potwierdzeniu do Claude trafią m.in. sprawdzone bloki, dowody, wcześniejsze tytuły i wskazówki. Liczba wyników może być mniejsza przy brakach w dowodach lub błędach formatu.
+2. Przy generowaniu wybierz od 1 do 25 propozycji, dla pytań również typ i trudność. Po potwierdzeniu do Claude trafią m.in. sprawdzone bloki, dowody, wcześniejsze tytuły i wskazówki. Liczba wyników może być mniejsza przy brakach w dowodach lub błędach formatu.
 3. Porównaj każdą pozycję z przywołanymi fragmentami, popraw tekst i zatwierdź osobno. Sprawdź również angielski, liczby i odpowiedzi. Samo odwołanie do bloku nie dowodzi prawdziwości. Liczby słów są zaleceniami.
 4. Edycja materiałów wymaga zapisania zmian. Historia pozwala wrócić do wcześniejszej treści. Po zmianie wersji artykułu sprawdź materiały ponownie. Eksport do CMS pozostaje odrębnym etapem.
 
@@ -106,3 +106,18 @@ Zatrzymaj oba procesy. Zaktualizuj CMS do gałęzi `feature/studio-draft-import`
 5. „Zatwierdź pakiet” blokuje edycję i zapisuje identyfikator oraz skrót wersji. Do momentu wysłania możesz cofnąć zatwierdzenie. „Eksportuj do CMS” tworzy szkic. W razie utraty potwierdzenia ponów eksport bez generowania treści. Po potwierdzeniu ukończony temat pozostaje do odczytu z linkiem do CMS. Dalsza edycja odbywa się w CMS. Włącz język w module Tłumaczenia CMS, aby otworzyć jego zapisane wersje. Import nie zmienia ustawień języków ani nie publikuje treści.
 
 Test integracyjny tests/local.spec.ts wymaga wspólnego AI_STUDIO_WRITE_KEY różnego od AI_STUDIO_READ_KEY na dwóch serwerach testowych. Atrapa symuluje utratę pierwszego potwierdzenia po zapisie w CMS. Używaj tylko odrębnych baz testowych.
+
+## Etap 6 · Narzędzia redakcji
+
+Zaktualizuj CMS do feature/studio-tags, a Studio do feature/editor-tools. W obu katalogach uruchom pnpm start, najpierw w CMS. Przy istniejącej konfiguracji etapu 5 nie zmieniaj kluczy. Migracja w bazie Studio dodaje kosz i propozycje tagów. Model nowych zleceń to claude-sonnet-5-6. Starsze wpisy zachowują swój model. Oczekujące zlecenia dla poprzedniego modelu wymagają ponownego zlecenia.
+
+### Materiały i tematy
+
+Liczba 25 oznacza maksymalny rozmiar pojedynczej serii. Model może zwrócić mniej. Studio porównuje nowe tytuły, treści ciekawostek i dłuższe odpowiedzi z bieżącą serią i aktywnymi pozycjami tego samego rodzaju w temacie. Porównanie słownictwa nie rozpoznaje wszystkich parafraz. Sprawdź propozycje przed zatwierdzeniem. Typ pytania wybierasz dla całej serii. Po usunięciu tematu znajdziesz go w koszu wraz z materiałami i historią. Tożsamość tytułu i zakresu pozostaje zarezerwowana do przywrócenia. Po eksporcie korzystaj z CMS.
+
+### Tagi, tłumaczenia i recenzja
+
+- Po przyjęciu wygenerowanego artykułu Studio dopasowuje nazwy tagów do katalogu i dodaje rodziców. Dla wcześniejszych artykułów otwórz Dobór tagów. Ponowne dobranie tagów używa fragmentu artykułu oraz próbki do 350 nazw z CMS. Zapisz nowe tagi w CMS osobno po wybraniu rodzica. Odśwież katalog po edycji słownika w CMS.
+- Masowe tłumaczenia obejmują zapisane angielskie pozycje w temacie. Każda para materiał i język to osobne wywołanie. Gotowe wyniki są szkicami AI. Istniejące wersje, w tym stare i niepełne, edytuj pojedynczo. Studio rezerwuje koszt przed kolejnym wywołaniem. Zatrzymanie dotyczy oczekujących zadań. Gdy zabraknie budżetu lub zmieni się dzień UTC, ponów brakujące tłumaczenia ręcznie. Sprawdź, czy przekłady zostały zatwierdzone przed eksportem.
+- Recenzent AI analizuje wybraną pozycję i opcjonalnie jej zapisany przekład w odrębnym wywołaniu tego samego modelu. Otrzymuje tekst, identyfikatory pól, materiał z odpowiedziami oraz sprawdzone notatki. Nie weryfikuje pełnych publikacji w internecie. Wynik to wskazówki do sprawdzenia przez człowieka.
+- Centrum kosztów sumuje szacunki na podstawie użycia tokenów. Filtruj po miesiącu UTC, kategorii przypisanej w chwili zlecenia, temacie i rodzaju operacji. Artykuł obejmuje generowanie tekstu, plan jest rozliczany oddzielnie. Pomysły przed przyjęciem mają koszt kategorii. Nierozliczone rezerwacje są widoczne osobno. Globalny dzienny budżet obejmuje także rezerwacje.

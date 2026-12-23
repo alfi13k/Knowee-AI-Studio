@@ -1,0 +1,2 @@
+ALTER TABLE "StudioTopic" ADD COLUMN "deletedAt" TIMESTAMP(3);
+ALTER TABLE "StudioTopic" ADD COLUMN "tagIdeas" TEXT[] DEFAULT ARRAY[]::TEXT[];

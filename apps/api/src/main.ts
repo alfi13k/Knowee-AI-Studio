@@ -1,3 +1,6 @@
+import { matchTags } from "./editor";
+import { atomic, budget } from "./batches";
+import { daily } from "./prompts";
 import { Delivery } from "./delivery";
 import { Materials } from "./materials";
 import { registry } from "./prompts";
@@ -34,6 +37,112 @@ function guard(key: string) {
 }
 @Controller()
 class Studio {
+  @Get("costs") async costs() {
+    const data = (await db.catalog.findUnique({ where }))?.data as
+      Catalog | undefined;
+    const names = new Map(
+      data?.categories.map((c) => [c.id, path(data.categories, c.id)]),
+    );
+    const rows = await db.ideaBatch.findMany({
+      where: { model: { not: "manual" } },
+      orderBy: { createdAt: "desc" },
+      select: {
+        id: true,
+        kind: true,
+        topicId: true,
+        topic: { select: { title: true } },
+        categoryId: true,
+        promptVersion: true,
+        createdAt: true,
+        model: true,
+        label: true,
+        usedMicros: true,
+        reservedMicros: true,
+        state: true,
+      },
+    });
+    return {
+      daily,
+      spent: await budget(db),
+      rows: rows.map((r) => ({
+        ...r,
+        category: names.get(r.categoryId) ?? r.categoryId,
+        task: r.kind ?? r.promptVersion.split("-")[0],
+      })),
+    };
+  }
+  @Get("topics/:id/tools") tools(@Param("id") id: string) {
+    return this.delivery.tools(this.uuid(id));
+  }
+  @Post("topics/:id/tools") plan(
+    @Param("id") id: string,
+    @Headers("x-studio") k: string,
+    @Body() raw: unknown,
+  ) {
+    guard(k);
+    return this.delivery.plan(this.uuid(id), raw);
+  }
+  @Post("topics/:id/add-tag") async addTag(
+    @Param("id") id: string,
+    @Headers("x-studio") k: string,
+    @Body() raw: unknown,
+  ) {
+    guard(k);
+    const v = z
+      .object({
+        name: z.string().min(2).max(80),
+        parentId: z.uuid().nullable(),
+      })
+      .safeParse(raw);
+    const key = process.env.AI_STUDIO_WRITE_KEY;
+    if (!v.success || !key)
+      throw new BadRequestException(
+        "Sprawdź nazwę tagu i konfigurację pnpm pair.",
+      );
+    const t = await db.studioTopic.findUnique({
+      where: {
+        id: this.uuid(id),
+        archived: false,
+        deletedAt: null,
+        shipment: "OPEN",
+      },
+    });
+    if (!t?.tagIdeas.includes(v.data.name))
+      throw new ConflictException("Odśwież propozycje tagów.");
+    const catalog = await db.catalog.findUniqueOrThrow({ where });
+    const response = await fetch(
+      "http://127.0.0.1:3001/api/v1/integrations/ai-studio/tags",
+      {
+        method: "POST",
+        headers: {
+          Authorization: "Bearer " + key,
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ ...v.data, instance: catalog.instanceId }),
+        signal: AbortSignal.timeout(10000),
+        redirect: "error",
+      },
+    ).catch(() => null);
+    if (!response?.ok)
+      throw new ConflictException(
+        "Nie zapisano tagu. Sprawdź połączenie z aktualnym CMS oraz nazwę.",
+      );
+    const tag = z.object({ id: z.uuid() }).parse(await response.json());
+    await this.sync();
+    await atomic(db, async (tx) => {
+      const d = (await tx.catalog.findUniqueOrThrow({ where })).data as Catalog;
+      if (!d.tags.some((x) => x.id === tag.id))
+        throw new ConflictException(
+          "Tag zapisany w CMS. Zsynchronizuj katalog i ponów przypisanie.",
+        );
+      const now = await tx.studioTopic.findUniqueOrThrow({
+        where: { id, shipment: "OPEN", archived: false, deletedAt: null },
+      });
+      await matchTags(tx, id, now.tagIdeas, now.tagIds, "", [tag.id]);
+    });
+    return tag;
+  }
+
   private delivery = new Delivery(db);
   @Get("topics/:id/local") local(@Param("id") id: string) {
     return this.delivery.read(this.uuid(id));
@@ -196,16 +305,42 @@ class Studio {
     await this.sync();
     return this.catalog();
   }
-  @Get("topics") list(
+  @Post("topics/:id/trash") async trash(
+    @Headers("x-studio") k: string,
+    @Param("id") id: string,
+    @Body() raw: unknown,
+  ) {
+    guard(k);
+    const v = z
+      .object({ restore: z.boolean(), revision: z.int() })
+      .safeParse(raw);
+    if (!v.success) throw new BadRequestException();
+    const r = await db.studioTopic.updateMany({
+      where: {
+        id: this.uuid(id),
+        revision: v.data.revision,
+        shipment: "OPEN",
+        deletedAt: v.data.restore ? { not: null } : null,
+        tasks: { none: { state: { in: ["RUNNING", "QUEUED", "PLANNED"] } } },
+      },
+      data: { deletedAt: v.data.restore ? null : new Date() },
+    });
+    if (!r.count)
+      throw new ConflictException(
+        "Temat zablokowany lub zmieniony. Poczekaj na zakończenie zadań i odśwież listę.",
+      );
+    return { id };
+  }
+  @Get("topics") async list(
     @Query("categoryId") categoryId?: string,
     @Query("q") q?: string,
   ) {
-    return db.studioTopic.findMany({
+    const rows = await db.studioTopic.findMany({
       include: {
         articles: {
           orderBy: { version: "desc" },
           take: 1,
-          select: { approved: true, topicRevision: true },
+          select: { content: true, approved: true, topicRevision: true },
         },
       },
       where: {
@@ -213,6 +348,31 @@ class Studio {
         title: { contains: q, mode: "insensitive" },
       },
       orderBy: { updatedAt: "desc" },
+    });
+    return rows.map(({ articles, ...row }) => {
+      const a = articles[0]?.content as
+        | {
+            title: string;
+            lead: string;
+            blocks: { type: string; text: string }[];
+          }
+        | undefined;
+      return {
+        ...row,
+        articles: articles.map(({ approved, topicRevision }) => ({
+          approved,
+          topicRevision,
+        })),
+        articleTitle: a?.title,
+        preview: (
+          a?.blocks
+            .filter((b) => ["paragraph", "info", "quote"].includes(b.type))
+            .map((b) => b.text)
+            .join(" ") ||
+          a?.lead ||
+          ""
+        ).slice(0, 500),
+      };
     });
   }
   private uuid(id: string) {
@@ -280,7 +440,7 @@ class Studio {
         };
         const row = id
           ? await tx.studioTopic.update({
-              where: { id, revision, shipment: "OPEN" },
+              where: { id, revision, shipment: "OPEN", deletedAt: null },
               data: { ...fields, revision: { increment: 1 } },
             })
           : await tx.studioTopic.create({ data: fields });
@@ -293,7 +453,7 @@ class Studio {
       const code = (e as { code?: string }).code;
       if (code === "P2002")
         throw new ConflictException(
-          "Taki pomysł już istnieje. Sprawdź również archiwum.",
+          "Taki pomysł już istnieje. Sprawdź również archiwum i kosz.",
         );
       if (code === "P2025")
         throw new ConflictException(
