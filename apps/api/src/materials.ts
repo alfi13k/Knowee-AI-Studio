@@ -70,6 +70,7 @@ export class Materials {
         orderBy: { version: "desc" },
       });
       if (
+        topic.deletedAt ||
         topic.archived ||
         topic.shipment !== "OPEN" ||
         !current?.approved ||
@@ -119,7 +120,13 @@ export class Materials {
           title: base.title,
           blocks,
           sources,
-          existing: titles.slice(-30),
+          existing: active.slice(-40).map((x) => {
+            const c = material.parse(x.content);
+            return [
+              c.title.slice(0, 120),
+              (c.body || c.explanation).slice(0, 110),
+            ];
+          }),
           brief: v.brief,
           ...settings.parse(v),
         };

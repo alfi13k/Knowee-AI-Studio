@@ -1,3 +1,4 @@
+import { matchTags } from "./editor";
 import {
   BadRequestException,
   ConflictException,
@@ -87,7 +88,7 @@ export class Workshop {
       });
       if (topic.shipment !== "OPEN")
         throw new ConflictException("Pakiet jest zablokowany.");
-      if (topic.archived)
+      if (topic.deletedAt || topic.archived)
         throw new ConflictException("Przywróć temat z archiwum.");
       const current = await tx.articleVersion.findFirst({
         where: { topicId },
@@ -136,7 +137,7 @@ export class Workshop {
             categoryId: topic.categoryId,
             label: topic.title,
             promptVersion:
-              v.action === "WRITE" ? "article-en-1" : "outline-en-1",
+              v.action === "WRITE" ? "article-en-2" : "outline-en-1",
             snapshotId: String(topic.revision),
             state: "QUEUED",
             requested: 1,
@@ -165,6 +166,18 @@ export class Workshop {
           );
         content = article.parse((job.result as { content: unknown }).content);
         origin = "AI";
+        if (!job.promptVersion.startsWith("outline"))
+          await matchTags(
+            tx,
+            topicId,
+            (job.result as { tags: string[] }).tags ?? [],
+            topic.tagIds,
+            [
+              content.title,
+              content.lead,
+              ...content.blocks.map((b) => b.text),
+            ].join(" "),
+          );
         action = job.promptVersion.startsWith("outline")
           ? "Plan AI"
           : "Tekst AI";

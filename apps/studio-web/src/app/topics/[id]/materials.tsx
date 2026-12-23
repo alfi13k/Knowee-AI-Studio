@@ -52,7 +52,7 @@ export function Materials({
     [c, edit] = useState<Content>(),
     [dirty, mark] = useState(false),
     [checked, verify] = useState(false);
-  const [count, num] = useState(3),
+  const [count, num] = useState(25),
     [type, choose] = useState<Content["type"]>("SINGLE_CHOICE"),
     [difficulty, level] = useState<Content["difficulty"]>("EASY"),
     [brief, write] = useState("");
@@ -229,13 +229,17 @@ export function Materials({
               </div>
               {kind === "questions" &&
                 controls(type, difficulty, choose, level)}
+              <small>
+                Studio szuka nowych informacji. Może zwrócić mniej pozycji, niż
+                podasz.
+              </small>
               <div className="setup">
                 <label>
-                  Liczba
+                  Maksymalnie
                   <input
                     type="number"
                     min={1}
-                    max={10}
+                    max={25}
                     value={count}
                     onChange={(e) => num(Number(e.target.value))}
                   />
@@ -273,7 +277,7 @@ export function Materials({
                     data.spent + desk.cap > desk.daily ||
                     !Number.isInteger(count) ||
                     count < 1 ||
-                    count > 10
+                    count > 25
                   }
                   onClick={() => run("GENERATE")}
                 >

@@ -17,7 +17,7 @@ export async function corpus(
   data: Catalog,
 ): Promise<Candidate[]> {
   const all: Candidate[] = [];
-  const studio = await tx.studioTopic.findMany();
+  const studio = await tx.studioTopic.findMany({ where: { deletedAt: null } });
   const linked = new Set(studio.map((t) => t.cmsId));
   for (const t of data.topics) {
     if (linked.has(t.id)) continue;

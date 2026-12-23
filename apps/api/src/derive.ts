@@ -41,7 +41,7 @@ const fields = {
 export const settings = z.object({
   type: material.shape.type,
   difficulty: material.shape.difficulty,
-  count: z.int().min(1).max(10),
+  count: z.int().min(1).max(25),
 });
 export async function derive(
   job: { kind: string | null; input: unknown },
@@ -66,7 +66,7 @@ export async function derive(
       instructions: instruction(kind),
       input: JSON.stringify(job.input),
       text: { format: { schema } },
-      max_output_tokens: 6000,
+      max_output_tokens: 10500,
     },
     signal,
     record,
@@ -76,7 +76,7 @@ export async function derive(
   if (status === "completed" && raw) {
     try {
       const out = z
-        .object({ items: z.array(z.unknown()).max(10), gaps: z.string() })
+        .object({ items: z.array(z.unknown()).max(25), gaps: z.string() })
         .parse(JSON.parse(raw));
       gaps = out.gaps.slice(0, 1200);
       for (const row of out.items.slice(0, params.count)) {

@@ -98,9 +98,13 @@ export default function Prompts() {
                 <h3>Co sprawdza Studio</h3>
                 {entry.version.startsWith("translate-")
                   ? "Wymagany jest jeden wynik dla każdego pola. Sprawdź znaczenie i zgodność odpowiedzi przed zatwierdzeniem."
-                  : choice === 0
-                    ? "Porównuje tytuły i zakresy. Pomysł wymaga sprawdzenia przed użyciem."
-                    : "Sprawdza format odpowiedzi. Każdy blok treści artykułu poza nagłówkiem wymaga poprawnych numerów źródeł. Materiały muszą wskazywać sprawdzone bloki. Zgodność faktów i poprawność języka potwierdza redaktor."}
+                  : entry.version.startsWith("tags-")
+                    ? "Nazwy porównujemy z katalogiem CMS. Dodanie nowego tagu wymaga potwierdzenia."
+                    : entry.version.startsWith("review-")
+                      ? "Model porównuje materiał ze sprawdzonymi notatkami. Redaktor samodzielnie ocenia zgłoszone uwagi."
+                      : entry.version.startsWith("ideas-")
+                        ? "Porównuje tytuły i zakresy. Pomysł wymaga sprawdzenia przed użyciem."
+                        : "Sprawdza format odpowiedzi. Każdy blok treści artykułu poza nagłówkiem wymaga poprawnych numerów źródeł. Materiały muszą wskazywać sprawdzone bloki. Zgodność faktów i poprawność języka potwierdza redaktor."}
                 <p>
                   Poprawne odwołanie nie gwarantuje prawdziwości zdania. Sprawdź
                   dowód, liczby i kontekst.

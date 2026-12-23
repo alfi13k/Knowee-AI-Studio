@@ -1,4 +1,5 @@
 "use client";
+import { Tools } from "./tools";
 import { Versions } from "./languages";
 import { Materials } from "./materials";
 import { styleWarnings, type Section } from "@kai/contracts";
@@ -338,7 +339,7 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
           target="_blank"
           rel="noreferrer"
         >
-          Claude Sonnet 5.5 · EN · Prompty ↗
+          Claude Sonnet 5.6 · EN · Prompty ↗
         </a>
         <div>{topic.scope}</div>
         <div className="labels">
@@ -355,18 +356,31 @@ export default function Page({ params }: { params: Promise<{ id: string }> }) {
             wersję.
           </p>
         )}
+        {current && topic.shipment === "OPEN" && !topic.archived && (
+          <Tools
+            key={id + current.version + ":" + tab}
+            id={id}
+            desk={desk}
+            dirty={dirty || busy}
+            onTags={(names) =>
+              set((old) => (old ? { ...old, tagNames: names } : old))
+            }
+          />
+        )}
         <div className="tabs">
-          {[
-            "Źródła i zakres",
-            "Plan",
-            "Artykuł",
-            "Kontrola",
-            "Historia",
-            "Ciekawostki",
-            "Fiszki",
-            "Pytania i odpowiedzi",
-            "Eksport",
-          ].map((label, i) => (
+          {(
+            [
+              [0, "Źródła i zakres"],
+              [1, "Plan"],
+              [2, "Artykuł"],
+              [5, "Ciekawostki"],
+              [6, "Fiszki"],
+              [7, "Pytania i odpowiedzi"],
+              [3, "Kontrola"],
+              [4, "Historia"],
+              [8, "Eksport"],
+            ] as const
+          ).map(([i, label]) => (
             <button
               key={i}
               aria-pressed={tab === i}

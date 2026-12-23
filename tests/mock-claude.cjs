@@ -34,7 +34,7 @@ global.fetch = async (url, params) => {
   const payload = JSON.parse(params.body),
     input = JSON.parse(payload.messages[0].content);
   if (
-    payload.model !== "claude-sonnet-5-5" ||
+    payload.model !== "claude-sonnet-5-6" ||
     !payload.system.includes("English") ||
     params.headers["x-api-key"] !== "fake-key" ||
     payload.output_config.format.type !== "json_schema"
@@ -43,7 +43,10 @@ global.fetch = async (url, params) => {
   const fields = payload.output_config.format.schema.properties;
   if (input.brief === "timeout") throw Error("timeout");
   let value;
-  if (fields.translations)
+  if (fields.findings) value = { findings: ["Sprawdź zakres danych."] };
+  else if (fields.tags && !fields.blocks)
+    value = { tags: ["Migracje ptaków", "Ptasie podróże"] };
+  else if (fields.translations)
     value = {
       translations: Object.entries(input.fields).map(([key, text]) => ({
         key,

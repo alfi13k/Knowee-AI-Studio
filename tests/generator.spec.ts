@@ -62,7 +62,7 @@ test("Porównania i decyzje w Studio", async ({ page, request }) => {
       2,
     );
     await page.goto("/prompts");
-    await expect(page.getByText("claude-sonnet-5-5")).toBeVisible();
+    await expect(page.getByText("claude-sonnet-5-6")).toBeVisible();
     await click("Historia wywołań");
     await page.getByLabel("Wybierz wywołanie").selectOption({ index: 1 });
     await expect(page.locator("pre")).toContainText("natural English");

@@ -1,3 +1,4 @@
+import { suggestions } from "./editor";
 import { z } from "zod";
 import {
   BadRequestException,
@@ -137,6 +138,7 @@ export async function write(
         title: str,
         lead: str,
         cover: str,
+        tags: { type: "array", items: str },
         blocks: {
           type: "array",
           items: object({
@@ -219,7 +221,11 @@ export async function write(
       usedMicros,
       state: "DONE",
       note: "Propozycja czeka na decyzję.",
-      result: { content, gaps: z.string().parse(v.gaps) },
+      result: {
+        content,
+        tags: outline ? [] : suggestions.parse(v.tags ?? []),
+        gaps: z.string().parse(v.gaps),
+      },
     };
   } catch {
     return failed;

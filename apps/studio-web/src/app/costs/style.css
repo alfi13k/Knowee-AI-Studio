@@ -1,0 +1,46 @@
+.costs {
+  max-width: 1390px;
+  margin: 0 auto;
+  padding: 32px 4%;
+}
+.costs .filters,
+.costs .summary {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 24px 0;
+}
+.costs .summary section,
+.costs .panel {
+  background: white;
+  border: 1px solid #e1e4ef;
+  padding: 18px;
+  border-radius: 14px;
+  overflow: auto;
+}
+.costs .summary strong {
+  font-size: 20px;
+  display: block;
+  margin-top: 8px;
+  color: #4339a0;
+}
+.costs table {
+  border-collapse: collapse;
+  width: 100%;
+  text-align: left;
+}
+.costs td,
+.costs th {
+  padding: 12px;
+  border-bottom: 1px solid #eee;
+}
+.costs small {
+  display: block;
+  color: #656c83;
+}
+@media (max-width: 980px) {
+  .costs .summary,
+  .costs .filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
